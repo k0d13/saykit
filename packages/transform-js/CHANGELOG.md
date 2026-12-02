@@ -1,5 +1,11 @@
 # @saykit/transform-js
 
+## 0.13.1
+
+### Patch Changes
+
+- @saykit/config@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes

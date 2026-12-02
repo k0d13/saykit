@@ -1,5 +1,12 @@
 # unplugin-saykit
 
+## 0.13.1
+
+### Patch Changes
+
+- a8e9142: Make `unplugin-saykit/bun` work under `Bun.plugin` in a runtime preload, compiling catalogues once at startup and transforming source files as they load, as unplugin's adapter only handles `Bun.build`
+- @saykit/config@0.13.1
+
 ## 0.13.0
 
 ### Minor Changes
