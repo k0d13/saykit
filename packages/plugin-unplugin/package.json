@@ -1,6 +1,6 @@
 {
   "name": "unplugin-saykit",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "Universal build tool plugin for saykit (Vite, Rollup, Webpack, esbuild)",
   "keywords": [
     "i18n",
