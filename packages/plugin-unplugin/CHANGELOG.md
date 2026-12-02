@@ -1,5 +1,13 @@
 # unplugin-saykit
 
+## 0.13.2
+
+### Patch Changes
+
+- 8ee1009: Add `unplugin-saykit/bun/register`, which registers the Bun runtime plugin on import, so it can be named straight in `--preload` or `bunfig.toml` with no preload file of your own
+- 8ee1009: Load files synchronously in the Bun runtime plugin, so a module it transforms can still be loaded with `require()`, which Vite does for `saykit.config.ts`
+- @saykit/config@0.13.2
+
 ## 0.13.1
 
 ### Patch Changes
