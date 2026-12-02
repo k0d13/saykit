@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { loadConfig } from '@saykit/config';
 import unplugin from './index.js';
 
@@ -17,9 +18,11 @@ export default (options?: never): ReturnType<typeof unplugin.bun> => ({
     const config = loadConfig();
     config.compile();
 
-    // Bun's filter engine drops lookaheads containing `[\\/]`, so match node_modules loosely
-    build.onLoad({ filter: /^(?!.*node_modules).*\.[cm]?[jt]sx?$/ }, async ({ path }) => {
-      const code = await Bun.file(path).text();
+    // Bun's filter engine drops lookaheads containing `[\\/]`, so match node_modules loosely.
+    // Kept synchronous: an async load makes Bun treat the module as async, so a later `require()`
+    // of it fails, as when a tool like Vite requires `saykit.config.ts`
+    build.onLoad({ filter: /^(?!.*node_modules).*\.[cm]?[jt]sx?$/ }, ({ path }) => {
+      const code = readFileSync(path, 'utf8');
       return {
         contents: config.transform(code, path) ?? code,
         loader: path.match(/([jt]sx?)$/)![1] as 'js' | 'jsx' | 'ts' | 'tsx',
