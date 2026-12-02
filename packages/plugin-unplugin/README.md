@@ -25,6 +25,18 @@ export default defineConfig({
 
 Import from the subpath matching your bundler: `/vite`, `/rollup`, `/rolldown`, `/webpack`, `/rspack`, `/esbuild`, `/farm`, or `/bun`.
 
+The Bun plugin also works without a bundler, when Bun runs your source directly. Register it in a preload:
+
+```ts title="preload.ts"
+import saykit from 'unplugin-saykit/bun';
+
+Bun.plugin(saykit());
+```
+
+```toml title="bunfig.toml"
+preload = ['./preload.ts']
+```
+
 The plugin compiles your catalogues into the `{locale}.js` modules your app imports when the build starts, and again in dev whenever a catalogue changes, so there is no `saykit compile` step to run first.
 
 ## Documentation
