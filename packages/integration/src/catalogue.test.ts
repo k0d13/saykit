@@ -88,8 +88,7 @@ describe('Catalogue#locale', () => {
   });
 
   it('keeps handing back the same view once a locale is filled', () => {
-    // A locale is written once, so there is no second set of messages for a
-    // view to fall out of step with
+    // A locale is written once, so a view cannot fall out of step
     const catalogue = createCatalogue({ de: () => ({ greeting: 'Hallo' }) });
     const view = catalogue.load('de');
     catalogue.load('de');
@@ -151,8 +150,7 @@ describe('Catalogue#load', () => {
       },
     });
 
-    // Two loads in flight at once: the second finds the first still running
-    // and waits on it rather than starting the thunk again
+    // The second load waits on the first rather than calling the thunk again
     const [first, second] = await Promise.all([catalogue.load('de'), catalogue.load('de')]);
     expect(first).toBe(second);
     expect(call).toBe(1);

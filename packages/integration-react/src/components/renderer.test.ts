@@ -2,19 +2,8 @@ import { type ReactNode, isValidElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Renderer } from '#/components/renderer.js';
 
-// The compiled message for two adjacent elements inside a `<Say>` keeps the
-// literal whitespace between the slots, e.g.
-//
-//   <View>
-//     <Say>
-//       <Text>Hello</Text>
-//       <Text>World</Text>
-//     </Say>
-//   </View>
-//
-// becomes the message `<0>Hello</0> <1>World</1>`. On the web the bare space
-// between the two elements is harmless, but React Native throws because a
-// string is being rendered outside of a text component
+// Adjacent elements in a `<Say>` keep the whitespace between slots (`<0>Hello</0> <1>World</1>`).
+// Harmless on the web, but React Native throws on a string outside a text component
 
 /** Map every slot to a plain wrapper so the tree is easy to inspect. */
 const components = { 0: 'span', 1: 'span' } as const;

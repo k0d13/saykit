@@ -35,31 +35,25 @@ export function writeCatalogue(bucket: Bucket, locale: string, messages: Message
 }
 
 /**
- * Assemble a `{ key: string }` record from catalogue file contents, most specific locale first:
- * more specific locales override their fallbacks, and any key still untranslated falls back to
- * its source message.
+ * Assemble a `{ key: string }` record from catalogue contents, most specific locale first.
+ * Untranslated keys fall back to less specific locales, then the source message.
  */
-export function assembleRecord(bucket: Bucket, contents: (string | undefined)[]) {
+export function assembleRecord(catalogues: Message[][]) {
   const record: Record<string, string> = {};
 
-  // Apply least specific first so the most specific locale wins each key
-  for (const content of [...contents].reverse()) {
-    if (!content) continue;
-    for (const message of bucket.formatter.parse(content)) {
+  for (const catalogue of [...catalogues].reverse()) {
+    for (const message of catalogue) {
       const key = messageKey(message);
 
-      // A real translation always wins, so the most specific locale that has
-      // one decides the key. A fuzzy one is a guess awaiting review, so, as
-      // gettext's own tools do, it counts as untranslated
+      // A fuzzy translation is a guess awaiting review, so, as in gettext, it counts as
+      // untranslated
       if (message.translation && !message.flags?.includes('fuzzy')) {
         record[key] = message.translation;
         continue;
       }
 
-      // Otherwise this locale is untranslated for the key. PO still carries the
-      // source text in `msgid`, and JSON reports the key as empty entirely, but
-      // neither may displace a translation already applied from a less specific
-      // locale, only fill a key nothing has answered yet
+      // Source text (PO keeps it in `msgid`, JSON leaves it empty) only fills unanswered keys,
+      // never displacing a less specific locale's translation
       if (!record[key] && message.message) record[key] = message.message;
     }
   }
@@ -70,9 +64,8 @@ export function assembleRecord(bucket: Bucket, contents: (string | undefined)[])
 /**
  * Write a file only if its content would change, and never leave it half written.
  *
- * Skipping an unchanged write keeps a dev server and `extract --watch` from reloading each other.
- * Writing through a rename means two processes compiling at once, as Next's workers do, never
- * hand a bundler a truncated module.
+ * Skipping unchanged writes stops a dev server and `extract --watch` reloading each other.
+ * Renaming into place means concurrent compiles (Next's workers) never expose a truncated module.
  *
  * @returns Whether the file was written
  */
@@ -87,8 +80,7 @@ export function writeFileIfChanged(path: string, content: string) {
       renameSync(temporary, path);
       return true;
     } catch (error) {
-      // Windows refuses to replace a file another process has open. If that process wrote the
-      // same content, there is nothing left to do
+      // Windows refuses to replace a file another process has open; same content means it is done
       if (readText(path) === content) {
         rmSync(temporary, { force: true });
         return false;
@@ -98,7 +90,7 @@ export function writeFileIfChanged(path: string, content: string) {
         rmSync(temporary, { force: true });
         throw error;
       }
-      // Block for a few milliseconds, since the retry has to stay synchronous
+      // The retry has to stay synchronous, so block
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * 2 ** attempt);
     }
   }

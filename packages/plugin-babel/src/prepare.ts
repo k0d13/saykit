@@ -4,13 +4,10 @@ import { loadConfig } from '@saykit/config';
 const MARKER = 'SAYKIT_CATALOGUES_PREPARED';
 
 /**
- * Compile catalogues while a bundler config is evaluated, and keep them compiled outside a
- * production build.
+ * Compile catalogues while a bundler config is evaluated, and watch them outside production.
  *
- * Next and Metro evaluate their config before they build anything and have no build-start hook a
- * Babel plugin can reach, so this runs synchronously right there. Both may evaluate the config again
- * in worker processes, which inherit the environment, so only the first process compiles and
- * watches.
+ * Next and Metro have no build-start hook a Babel plugin can reach, so this runs synchronously.
+ * Worker processes may re-evaluate the config and inherit the env, so only the first one compiles.
  */
 export function prepareCatalogues() {
   if (process.env[MARKER]) return;

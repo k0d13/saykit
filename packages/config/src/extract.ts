@@ -9,10 +9,8 @@ import { logger } from './logger.js';
 import { watchDirectory } from './watch.js';
 
 /**
- * Expand a bucket's include and exclude patterns into a flat list of files.
- *
- * We stat each match instead of using `glob`'s `withFileTypes` option, which
- * Bun's `node:fs/promises` compatibility layer does not yet support.
+ * Expand a bucket's include and exclude patterns into a list of files.
+ * Stats each match because Bun's `glob` does not yet support `withFileTypes`.
  */
 async function globBucket(root: string, bucket: Bucket) {
   const paths: string[] = [];
@@ -22,14 +20,16 @@ async function globBucket(root: string, bucket: Bucket) {
     try {
       if ((await stat(path)).isFile()) paths.push(path);
     } catch (error) {
-      // Ignore files removed between glob and stat, rethrow anything else
+      // The file may be removed between glob and stat
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
   return paths;
 }
 
-const unique = (items: string[]) => [...new Set(items)];
+function unique(items: string[]) {
+  return [...new Set(items)];
+}
 
 /** Merge by key, unioning comments and references; the first occurrence's metadata wins. */
 function merge(messages: Message[]) {
@@ -53,8 +53,7 @@ export function bucketExtractor(config: Resolved, bucket: Bucket) {
   /** @returns Whether the file's contribution changed */
   async function index(path: string) {
     const code = await readFile(path, 'utf8').catch(() => '');
-    // References are relative to the config folder, so a catalogue reads the same wherever the
-    // CLI is run from
+    // Relative to the config folder, so catalogues do not depend on where the CLI runs from
     const messages = code
       ? bucket.transformer.extract(code, path).map((message) => ({
           ...message,
@@ -73,23 +72,19 @@ export function bucketExtractor(config: Resolved, bucket: Bucket) {
     return true;
   }
 
-  // Config-declared messages lead so their hand-written metadata wins the
-  // merge; extracted occurrences of the same id only contribute references
+  // Config-declared messages lead so their metadata wins the merge
   const messages = () => merge([...bucket.messages, ...[...byFile.values()].flat()]);
 
   function write() {
     const merged = messages();
 
-    // Extraction only ever writes the source locale's messages. Non-source
-    // locales are owned by the TMS, so we never add, change, or remove their
-    // strings here, doing so produces huge diffs and destroys orphaned
-    // translations the TMS is responsible for cleaning up
+    // Only the source locale is written: the TMS owns the others, and touching them
+    // causes huge diffs and destroys orphaned translations
     logger().info(`Writing ${merged.length} messages to ${config.sourceLocale}`);
     writeCatalogue(bucket, config.sourceLocale, merged);
 
-    // Bootstrap any locale that does not have a file yet with a minimal,
-    // message-less catalogue (just a header) so a TMS like Weblate can register
-    // the locale. Existing non-source files are left completely untouched
+    // Header-only catalogues for missing locales, so a TMS like Weblate can register them.
+    // Existing files are left untouched
     for (const locale of config.locales.slice(1)) {
       if (existsSync(bucket.cataloguePath(locale))) continue;
       logger().step(`Creating empty locale file for ${locale}`);
@@ -110,9 +105,8 @@ export function bucketExtractor(config: Resolved, bucket: Bucket) {
 }
 
 /**
- * Scan sources, write the source locale, bootstrap missing locales, then compile. With `watch`
- * it keeps going: a changed catalogue recompiles only, since extraction writes just the source
- * locale; a changed included source is re-extracted and the source catalogue rewritten if changed.
+ * Scan sources, write the source locale, bootstrap missing locales, then compile. With `watch`,
+ * a changed catalogue only recompiles, and a changed source file is re-extracted.
  */
 export async function extract(config: Resolved, options: { watch?: boolean } = {}) {
   const extractors = config.buckets.map((bucket) => ({
@@ -133,8 +127,7 @@ export async function extract(config: Resolved, options: { watch?: boolean } = {
     config.root,
     async (path) => {
       for (const { bucket, index, write } of extractors) {
-        // Checked first, since a broad `include` can match the catalogues too, and
-        // extracting from one finds nothing to recompile for
+        // Checked first, since a broad `include` can match the catalogues too
         if (bucket.isCatalogue(path)) compileBucket(config, bucket);
         else if (bucket.includes(path) && (await index(path))) write();
       }

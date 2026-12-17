@@ -1,3 +1,4 @@
+import { seal } from './inspect.js';
 import type { Store } from './store.js';
 import type { View } from './view.js';
 
@@ -98,16 +99,10 @@ export interface Scope {
   use(source: Scope.Source | undefined): () => void;
 }
 
-/** What a read says when nothing established a view. */
 const NO_VIEW =
-  "No view is in scope for 'say'. Run the work inside 'scope.run(view, callback)', or " +
-  "establish one with 'scope.use(store)'.";
+  "No view is in scope for 'say'. Use 'scope.run(view, callback)' or 'scope.use(store)'.";
 
-/**
- * Hold one view in a variable, for a scope built without a storage. A browser
- * has one locale at a time and nothing to keep apart; concurrent work in one
- * process wants a real {@link Scope.Storage}.
- */
+/** For a scope built without a storage: a browser has one locale at a time. */
 function createVariableStorage(): Scope.Storage {
   let running: View | undefined;
 
@@ -152,28 +147,15 @@ function createVariableStorage(): Scope.Storage {
  * @returns The scope
  */
 export function createScope(storage: Scope.Storage = createVariableStorage()): Scope {
-  /**
-   * Where {@link Scope.say} falls back to when no `run` encloses the call.
-   * Held as a source rather than a view, so a store established here is read
-   * on every access.
-   */
-  let source: Scope.Source | undefined;
-
-  /**
-   * How many times `use` has been called, and which of those calls established
-   * the source sitting there now. Two calls given the same view are different
-   * calls.
-   */
-  let calls = 0;
-  let call = 0;
+  // Boxed so that each `use` is told apart, even when given the same source
+  let established: { source: Scope.Source | undefined } | undefined;
 
   function peek(): View | undefined {
     const running = storage.getStore();
     if (running) return running;
-    if (!source) return undefined;
-    // A view is callable and a store is not, which tells the two apart without
-    // either of them having to declare which it is
-    return typeof source === 'function' ? source : source.say;
+    const source = established?.source;
+    // A view is callable and a store is not
+    return !source || typeof source === 'function' ? source : source.say;
   }
 
   function resolve(): View {
@@ -182,14 +164,14 @@ export function createScope(storage: Scope.Storage = createVariableStorage()): S
     return view;
   }
 
-  // An arrow function, so the target has no `prototype` to keep in step with
-  // the view's, and no `this` of its own for a stray call to reach
-  const target = (() => {}) as unknown as View;
+  // A scope resolves a view; it is not somewhere to put one
+  function refuse() {
+    return false;
+  }
 
-  const say = new Proxy(target, {
-    // `say` is a macro, and a view throws when one reaches the runtime
-    // untransformed. Resolved first either way, so a call with no view in
-    // scope is reported as a missing scope rather than as a missing plugin
+  // An arrow function target has no `prototype` to keep in step with the view's
+  const say = new Proxy((() => {}) as unknown as View, {
+    // Resolved first, so no view in scope is reported ahead of a missing plugin
     apply: (_target, _this, args: unknown[]) =>
       (resolve() as (...a: unknown[]) => unknown)(...args),
     get: (_target, property) => Reflect.get(resolve(), property),
@@ -197,16 +179,13 @@ export function createScope(storage: Scope.Storage = createVariableStorage()): S
     ownKeys: () => Reflect.ownKeys(resolve()),
     getOwnPropertyDescriptor: (_target, property) => {
       const descriptor = Reflect.getOwnPropertyDescriptor(resolve(), property);
-      // A view is frozen, and a proxy may not report a property as
-      // non-configurable when its target does not have it at all. Reported as
-      // configurable, which is all `Object.keys(say)` and spreading read
+      // A proxy may not report a property its target lacks as non-configurable
       return descriptor && { ...descriptor, configurable: true };
     },
-    // A scope resolves a view; it is not somewhere to put one
-    set: () => false,
-    defineProperty: () => false,
-    deleteProperty: () => false,
-  }) as View;
+    set: refuse,
+    defineProperty: refuse,
+    deleteProperty: refuse,
+  });
 
   const scope: Scope = {
     say,
@@ -215,41 +194,16 @@ export function createScope(storage: Scope.Storage = createVariableStorage()): S
       return storage.run(view, callback, ...args);
     },
 
-    use(next) {
-      const previous = source;
-      const previousCall = call;
-      const mine = ++calls;
-
-      source = next;
-      call = mine;
+    use(source) {
+      const previous = established;
+      const mine = (established = { source });
 
       return () => {
-        // Only the call that established the current source takes it back;
-        // otherwise a later `use`, or a second restore, would be undone
-        // instead. Compared by call rather than by source, so two `use` calls
-        // given the same view are still told apart
-        if (call !== mine) return;
-
-        source = previous;
-        call = previousCall;
+        // A later `use`, or a second restore, must not be undone
+        if (established === mine) established = previous;
       };
     },
   };
 
-  // Frozen like a catalogue, a view and a store: which view a scope resolves
-  // to changes, which methods it has does not
-  return Object.freeze(
-    Object.defineProperties(scope, {
-      [Symbol.for('nodejs.util.inspect.custom')]: {
-        value: (
-          _depth: number,
-          context: import('node:util').InspectContext,
-          inspect: typeof import('node:util').inspect,
-        ) => {
-          const view = peek();
-          return `Scope<${view ? inspect(view.locale, context) : 'unset'}> {}`;
-        },
-      },
-    }),
-  );
+  return seal(scope, 'Scope', () => peek()?.locale);
 }

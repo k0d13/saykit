@@ -4,11 +4,9 @@ import { SayProvider as ClientProvider } from './client.js';
 import { getSay } from './server.js';
 
 /**
- * The server build of `@saykit/react/client`.
- *
- * A store cannot cross the server/client boundary, but the locale, messages and options can.
- * This reads them off the view set by {@link import('./server.js').setSay} and passes them
- * to the real provider, so `<SayProvider>` on the server takes no props.
+ * The server build of `@saykit/react/client`. A store cannot cross the server/client boundary,
+ * so `<SayProvider>` takes no props and passes on the {@link import('./server.js').setSay} view's
+ * data.
  */
 export function SayProvider({ children }: { children?: ReactNode }) {
   const say = getSay();

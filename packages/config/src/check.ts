@@ -30,26 +30,23 @@ export interface CheckResult {
   orphaned: Message[];
 }
 
-const byKey = (messages: Message[]) => new Map(messages.map((m) => [messageKey(m), m]));
+function byKey(messages: Message[]) {
+  return new Map(messages.map((m) => [messageKey(m), m]));
+}
 
-/** What a catalogue round-trip is expected to keep, for spotting an updated entry. */
-const fingerprint = (m: Message) =>
-  JSON.stringify([
+function fingerprint(m: Message) {
+  return JSON.stringify([
     m.message,
     m.context,
     [...(m.comments ?? [])].sort(),
     [...(m.references ?? [])].sort(),
   ]);
+}
 
-const isTranslated = (m: Message | undefined) =>
-  Boolean(m?.translation) && !m!.flags?.includes('fuzzy');
+function isTranslated(m: Message | undefined) {
+  return Boolean(m?.translation) && !m!.flags?.includes('fuzzy');
+}
 
-/**
- * Extract in memory and compare against the catalogues on disk, writing nothing. Non-source
- * locales are judged against the freshly extracted source, as they would be after `extract`.
- *
- * @returns Only the catalogues that are out of date, so an empty array means all is well
- */
 export async function check(config: Resolved, options: CheckOptions = {}): Promise<CheckResult[]> {
   const perBucket = await Promise.all(
     config.buckets.map(async (bucket) => {

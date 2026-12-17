@@ -21,12 +21,8 @@ export class LiteralMessage extends Base {
 }
 
 /**
- * An ICU argument type and style, e.g. `{n, number, percent}`. A style is
- * optional: `{n, number}` is the type's default formatting.
- *
- * Both are kept as the ICU strings they are written as, rather than as `Intl`
- * options, because the catalogue is the source of truth and only the ICU
- * spelling round-trips back out of it.
+ * An ICU argument type and optional style, e.g. `{n, number, percent}`. Kept as ICU strings rather
+ * than `Intl` options, since the catalogue is the source of truth and only these round-trip.
  */
 export interface ArgumentFormat {
   type: ArgumentType;
@@ -63,9 +59,8 @@ export class ChoiceMessage extends Base {
     }[],
     public readonly expression: any,
     /**
-     * Subtracted from the selector before `#` is formatted, so "You and 2
-     * others" can select on a total of three. Only `plural` and `ordinal`
-     * accept one; `select` has no number to offset.
+     * Subtracted from the selector before `#` is formatted, so "You and 2 others" can select
+     * on a total of three. Only `plural` and `ordinal` accept one.
      */
     public readonly offset?: number,
   ) {

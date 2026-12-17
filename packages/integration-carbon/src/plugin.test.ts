@@ -16,8 +16,7 @@ afterEach(() => Reflect.set(globalThis, kSay, catalogue));
 /** Minimal object backed by a Carbon prototype, carrying the raw data the getter reads. */
 const proto = <T>(prototype: object, rawData: unknown) => {
   const object = Object.create(prototype);
-  // `rawData` is a getter on some Carbon prototypes; define an own data property
-  // to shadow it
+  // `rawData` is a getter on some Carbon prototypes, so shadow it with an own data property
   Object.defineProperty(object, 'rawData', { value: rawData, configurable: true });
   return object as T;
 };

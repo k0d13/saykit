@@ -1,3 +1,4 @@
+import { likelyScript } from './runtime.js';
 import { createView, type View } from './view.js';
 
 export namespace Catalogue {
@@ -144,20 +145,17 @@ export function createCatalogue<const Locale extends string = string>(
   // Copied, so the caller cannot later change how views not yet built format
   const { bidiIsolation } = options;
 
-  // Null prototype, so a locale named after something on `Object.prototype`,
-  // such as `constructor`, reads as unconfigured rather than as a source
+  // Null prototype, so a locale named like an `Object.prototype` member reads as unconfigured
   const sources = Object.assign(
     Object.create(null) as Record<Locale, Catalogue.Source | undefined>,
     messages,
   );
 
-  // The locales, in the order written, the first being the fallback. Copied
-  // out once, so the caller cannot later change which locales this has
+  // Copied out once, so the caller cannot later change which locales this has
   const keys = Object.freeze(Object.keys(sources) as Locale[]);
 
-  // At least one locale, so `match` always has something to fall back to.
-  // Checked here rather than in the type, for records built at runtime
-  if (keys.length === 0) throw new Error('A catalogue needs at least one locale, none were given');
+  // Checked at runtime, for records built at runtime
+  if (keys.length === 0) throw new Error('A catalogue needs at least one locale');
 
   const locales = keys as readonly [Locale, ...Locale[]];
 
@@ -170,17 +168,10 @@ export function createCatalogue<const Locale extends string = string>(
   const store = new Map<Locale, View.Messages>();
   const views = new Map<Locale, View<Locale>>();
 
-  /**
-   * Thunks already called and still running, so two loads of the same locale
-   * share one call rather than starting the dynamic import twice.
-   */
+  // In-flight loads, so two loads of a locale share one thunk call
   const loading = new Map<Locale, Promise<View<Locale>>>();
 
-  /**
-   * Fill a locale's messages, once. A view holds the messages it was built
-   * over and the formats compiled from them, so a second write would leave
-   * every earlier view formatting text nobody can reach.
-   */
+  // Filled once, since a view holds the messages it was built over
   function fill(locale: Locale, produced: Catalogue.Produced) {
     // A dynamic import resolves to a module. Messages are strings or arrays, so an object `default`
     // is the module's export
@@ -231,8 +222,7 @@ export function createCatalogue<const Locale extends string = string>(
           return fill(locale, messages);
         },
         (error: unknown) => {
-          // Dropped rather than kept, so a locale whose import failed can be
-          // asked for again
+          // Dropped, so a failed import can be asked for again
           loading.delete(locale);
           throw error;
         },
@@ -247,8 +237,7 @@ export function createCatalogue<const Locale extends string = string>(
         if (typeof guess !== 'string' || guess === '') continue;
         const tag = parseTag(guess);
         if (!tag) {
-          // Only once parsing fails, so a locale that isn't a well-formed tag
-          // still matches, while a well-formed guess keeps to the written order
+          // Lets a locale that isn't a well-formed tag still match itself
           if (locales.includes(guess as Locale)) return guess as Locale;
           continue;
         }
@@ -278,46 +267,29 @@ export function createCatalogue<const Locale extends string = string>(
     if (typeof source !== 'function') fill(locale, source);
   }
 
-  // Frozen for the same reason a view is: nothing should swap a catalogue's
-  // methods out from under the code holding it. Lazy locales still fill in
-  // over time, in closure state rather than properties of this object
   return Object.freeze(catalogue);
 }
 
 /** The parts of a locale tag that {@link Catalogue.match} compares. */
 interface Tag {
-  /** The tag in canonical form, such as `zh-Hant-HK` for `zh-hant-hk` */
+  /** Canonical form, such as `zh-Hant-HK` for `zh-hant-hk` */
   canonical: string;
-  /** The language subtag, lowercase, such as `zh` */
+  /** Lowercase, such as `zh` */
   language: string;
-  /**
-   * The script, written or implied, such as `Hant` for `zh-HK`. Absent where
-   * the runtime has no `Intl.Locale` or no likely script for the language
-   */
+  /** Written or implied, such as `Hant` for `zh-HK` */
   script: string | undefined;
 }
 
-/**
- * Parse a locale tag, or hand back `undefined` for one that is not
- * well-formed, such as `en_US`.
- */
+/** `undefined` for a tag that is not well-formed, such as `en_US`. */
 function parseTag(input: string): Tag | undefined {
-  let canonical: string | undefined;
   try {
-    [canonical] = Intl.getCanonicalLocales(input);
+    const [canonical] = Intl.getCanonicalLocales(input);
+    if (!canonical) return undefined;
+
+    // Canonical form lowercases the language subtag, so this compares as is
+    const language = canonical.split('-')[0]!;
+    return { canonical, language, script: likelyScript(canonical) };
   } catch {
     return undefined;
   }
-  if (!canonical) return undefined;
-
-  // Canonical form lowercases the language subtag, so this compares as is
-  const language = canonical.split('-')[0]!;
-
-  // Own try, so a runtime without `Intl.Locale` still matches case-insensitively
-  let script: string | undefined;
-  try {
-    script = new Intl.Locale(canonical).maximize().script;
-  } catch {}
-
-  return { canonical, language, script };
 }

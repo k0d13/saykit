@@ -1,3 +1,4 @@
+import { seal } from './inspect.js';
 import { compileMessage, type Message } from './message.js';
 import type {
   DateTimeOptions,
@@ -9,7 +10,7 @@ import type {
 } from './types.js';
 
 function macro(name: string): never {
-  throw new Error(`'say.${name}' is a macro and must be used with the relevant saykit plugin`);
+  throw new Error(`'${name}' is a macro and must be used with the relevant saykit plugin`);
 }
 
 export namespace View {
@@ -53,8 +54,6 @@ export namespace View {
  * cannot switch locale; switching belongs to whoever owns the catalogue.
  */
 export interface View<Locale extends string = string> {
-  // ===== Macros ===== //
-
   /**
    * Define a message.
    *
@@ -241,10 +240,8 @@ export interface View<Locale extends string = string> {
 }
 
 /**
- * A frozen deep copy of some messages.
- *
- * Messages are only strings, arrays and plain objects. `Object.fromEntries` keeps a `__proto__` key
- * as an own property.
+ * A frozen deep copy of some messages. `Object.fromEntries` keeps a `__proto__` key as an own
+ * property.
  */
 function snapshot(value: unknown): unknown {
   if (typeof value !== 'object' || value === null) return value;
@@ -277,11 +274,11 @@ export function createView<Locale extends string>(
   // Frozen copy, so a later edit to the source cannot reach a message not yet compiled
   const own = snapshot(messages) as View.Messages;
 
-  const say = (() => {
-    throw new Error("'say' is a macro and must be used with the relevant saykit plugin");
-  }) as unknown as View<Locale>;
+  function untransformed() {
+    return macro('say');
+  }
+  const say = untransformed as unknown as View<Locale>;
 
-  // Compiled on first use, so a message nobody renders is never walked
   const compiled = new Map<string, (values: Message.Values) => string>();
 
   function call(descriptor: View.Descriptor) {
@@ -303,7 +300,7 @@ export function createView<Locale extends string>(
     return format(descriptor);
   }
 
-  return Object.freeze(
+  return seal(
     Object.defineProperties(say, {
       locale: { value: locale, enumerable: true },
       messages: { value: own, enumerable: true },
@@ -311,19 +308,14 @@ export function createView<Locale extends string>(
       // Own, so it shadows `Function.prototype.call`: the transform compiles
       // every message down to `say.call({ id, ... })`
       call: { value: call },
-      plural: { value: () => macro('plural') },
-      ordinal: { value: () => macro('ordinal') },
-      select: { value: () => macro('select') },
-      number: { value: () => macro('number') },
-      date: { value: () => macro('date') },
-      time: { value: () => macro('time') },
-      [Symbol.for('nodejs.util.inspect.custom')]: {
-        value: (
-          _depth: number,
-          context: import('node:util').InspectContext,
-          inspect: typeof import('node:util').inspect,
-        ) => `View<${inspect(locale, context)}> {}`,
-      },
+      plural: { value: () => macro('say.plural') },
+      ordinal: { value: () => macro('say.ordinal') },
+      select: { value: () => macro('say.select') },
+      number: { value: () => macro('say.number') },
+      date: { value: () => macro('say.date') },
+      time: { value: () => macro('say.time') },
     }),
+    'View',
+    () => locale,
   );
 }

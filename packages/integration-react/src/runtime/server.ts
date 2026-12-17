@@ -3,10 +3,8 @@ import { cache, createElement, type FunctionComponent, type ReactNode } from 're
 import type { Catalogue, View } from 'saykit';
 
 /**
- * Where the view for the request being rendered lives.
- *
- * `AsyncLocalStorage` cannot be used: a server component's children render after it returns,
- * so there is no callback to wrap them in. `warned` limits the second-view warning to once per
+ * Where the view for the request being rendered lives. `AsyncLocalStorage` cannot be used, as a
+ * server component's children render after it returns. `warned` limits the warning to once per
  * request.
  */
 const cell = cache<() => { view: View | undefined; warned: boolean }>(() => ({
@@ -76,8 +74,7 @@ export function setSay(view: View): void {
     console.warn(SECOND_VIEW(request.view.locale, view.locale));
   }
 
-  // The cell is the request's, so this is reachable for the rest of the render
-  // and by nothing outside it
+  // Request-scoped, so visible to the rest of this render only
   request.view = view;
 }
 

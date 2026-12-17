@@ -14,9 +14,9 @@ type NextConfigFunction<T> = (phase: string, context: NextContext) => T | Promis
  * export default withSayKit({});
  * ```
  *
- * Under `next dev` the catalogues are also watched, so editing one rewrites every locale that falls
- * back to it. Nothing is compiled under `next start`, so serving a build needs neither the SayKit
- * config nor its formatters. Takes a config object or function and passes it through untouched.
+ * Under `next dev` catalogues are also watched, rewriting every locale that falls back to an edited
+ * one.
+ * `next start` compiles nothing, so needs no SayKit config. Takes a config object or function.
  */
 export function withSayKit<T extends object>(
   nextConfig: T | NextConfigFunction<T> = {} as T,

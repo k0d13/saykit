@@ -18,11 +18,7 @@ function requireFresh(path: string) {
   return module?.default ?? module;
 }
 
-/**
- * Adds what the runtime cannot: why a config it could not read is one it will
- * never read. Everything else is the config's own problem, and its error
- * already describes that better than we could.
- */
+/** Explains only why a config can never be read; other errors already describe themselves. */
 function diagnose(error: unknown, path: string) {
   const code = (error as NodeJS.ErrnoException | null)?.code;
 
@@ -33,10 +29,8 @@ function diagnose(error: unknown, path: string) {
     return 'The config is loaded synchronously, so it cannot use top-level await.';
   }
 
-  // A runtime with no TypeScript support parses the annotations as JavaScript
-  // and chokes on the first one, leaving a plain `SyntaxError` to say so. One
-  // that does support it reports its own syntax errors with a code, so an
-  // uncoded `SyntaxError` here is never the config's fault
+  // Without TypeScript support, annotations surface as an uncoded `SyntaxError`
+  // (runtimes that support it attach a code to genuine syntax errors)
   const unreadable =
     code === 'ERR_UNKNOWN_FILE_EXTENSION' || (!code && error instanceof SyntaxError);
   if (unreadable && TYPESCRIPT.has(extname(path).toLowerCase())) {
@@ -45,9 +39,8 @@ function diagnose(error: unknown, path: string) {
 }
 
 /**
- * Finds the config in `cwd`, loads it as it sits on disk and validates it. The runtime deals with
- * the extension and nothing is copied or rewritten, so `__dirname`, `import.meta.dirname`,
- * relative specifiers and `require.resolve` all resolve against the config's own directory.
+ * Finds, loads and validates the config in `cwd`. Nothing is copied or rewritten, so `__dirname`,
+ * `import.meta.dirname` and relative specifiers resolve against the config's own directory.
  */
 export function load(cwd: string): Resolved {
   const file = CANDIDATES.map((name) => join(cwd, name)).find((path) => existsSync(path));

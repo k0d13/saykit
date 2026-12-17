@@ -3,20 +3,15 @@ import createJsxTransformer from './index.js';
 
 const transformer = createJsxTransformer();
 
-// Extraction is the level these regressions are actually observed at: the
-// strings asserted below are byte-for-byte the msgids and catalogue values that
-// land in `examples/*/src/locales/*`. A whitespace change that survives the
-// parser but corrupts a catalogue has to fail here
+// The strings asserted here are the msgids that land in catalogues, so a whitespace change that
+// passes the parser but corrupts a catalogue fails here
 function extract(jsx: string) {
   return transformer.extract(`const x = ${jsx};`, 'file.tsx')[0]?.message;
 }
 
 /**
- * The whole rule: a message extracts as the text JSX renders. A line break and
- * its indentation are layout rather than sentence, so they never reach a
- * catalogue; whitespace that has to survive a break is written as `{' '}`.
- *
- * Every case below is what React itself would put on the page for the same JSX.
+ * A message extracts as the text JSX renders: line breaks and indentation are layout,
+ * and whitespace that must survive a break is written `{' '}`.
  */
 describe('a line break between two children', () => {
   it('leaves nothing between text and an element on the next line', () => {
@@ -59,10 +54,7 @@ describe('a line break between two children', () => {
   });
 });
 
-/**
- * The counterpart: a break between two runs of text is the only thing that was
- * separating the words, so it rejoins as the single space it renders as.
- */
+/** A break between two runs of text rejoins as the single space it renders as. */
 describe('a line break inside a run of text', () => {
   it('joins wrapped lines with a single space', () => {
     expect(
@@ -96,10 +88,7 @@ describe('a line break inside a run of text', () => {
   });
 });
 
-/**
- * Inside a line there is no break to attribute anything to, so every space is
- * one the author typed and every one of them renders.
- */
+/** Inside a line, every space was typed and renders. */
 describe('whitespace written inside a line', () => {
   it('keeps single spaces around an element', () => {
     expect(extract('<Say>Hello <strong>brave</strong> world!</Say>')).toBe(
@@ -127,10 +116,7 @@ describe('whitespace written inside a line', () => {
   });
 });
 
-/**
- * How a space survives a break. Prettier writes `{' '}` itself when it wraps a
- * line that ends in one, and it extracts as the space it renders as.
- */
+/** How a space survives a break: Prettier writes `{' '}` when wrapping a line ending in one. */
 describe('whitespace written as an expression', () => {
   it("extracts {' '} as a space", () => {
     expect(

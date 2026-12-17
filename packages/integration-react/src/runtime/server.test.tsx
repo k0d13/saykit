@@ -3,9 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createCatalogue } from 'saykit';
 import { describe, expect, it, vi } from 'vitest';
 
-// React's `cache` only memoises inside a Server Component render. Under test we
-// replace it with a plain single-value memoiser, so the request cell is shared
-// across a scope and the reads below it the way it is at runtime
+// React's `cache` only memoises in a Server Component render, so replace it with a
+// single-value memoiser to share the request cell as at runtime
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
   return {
@@ -33,9 +32,7 @@ const make = () =>
     fr: () => Promise.resolve({ default: { greeting: 'Salut' } }),
   });
 
-// Kept for the whole file: the views below share one request cell, so the
-// warning a second locale produces belongs to the file rather than to a test.
-// Collected here rather than read off the spy, whose calls are cleared per test
+// File-wide, since the views below share one request cell and the spy's calls are cleared per test
 const warnings: unknown[] = [];
 vi.spyOn(console, 'warn').mockImplementation((message) => void warnings.push(message));
 
@@ -93,9 +90,7 @@ describe('server runtime', () => {
     expect((element.props as { options: unknown }).options).toEqual({ bidiIsolation: 'none' });
   });
 
-  // The cell above is one request for the whole file, and the views already
-  // established have changed its locale, so this counts the warnings the file
-  // produced rather than establishing more of its own
+  // The cell is one request for the whole file, so this counts the file's warnings
   it('warns once when a second view changes the locale in one request', async () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("A view for 'en' was established");

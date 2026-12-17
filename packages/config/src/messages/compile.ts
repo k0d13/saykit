@@ -12,15 +12,12 @@ import { dateTimeStyle, type NumberOptions, numberStyle, StyleError } from './st
 /**
  * ICU MessageFormat 1, compiled to a {@link Message}.
  *
- * Styles are resolved to `Intl` options here, so nothing is parsed at runtime and the
- * result is serialisable data. The locale is bound later, when a view compiles the message.
+ * Styles resolve to `Intl` options here, so the result is serialisable and nothing parses at
+ * runtime.
  */
 
 /**
- * The node kinds, as `saykit` numbers them.
- *
- * `saykit` is only a dev dependency here, so this copy is type-checked against it instead of
- * imported.
+ * The node kinds as `saykit` numbers them, type-checked against it as it is only a dev dependency.
  */
 const Kind = {
   Value: 0,
@@ -37,11 +34,7 @@ type Token = Content | PlainArg | FunctionArg | Select | Octothorpe;
 /** `=3` names the number three; anything else names a CLDR category. */
 const EXACT = /^=\d+$/;
 
-/**
- * The descriptor key an ICU argument reads from.
- *
- * The transform prefixes every value with one underscore, so `{name}` reads `_name`.
- */
+/** The descriptor key an ICU argument reads: the transform prefixes every value with `_`. */
 function key(argument: string) {
   return `_${argument}`;
 }
@@ -63,9 +56,7 @@ function concat(nodes: Message[]): Message {
 export function compileMessage(icu: string): Message {
   /**
    * Build the node for a `{arg, type, style}` placeholder.
-   *
-   * A style that cannot be read falls back to the bare formatter, so `{n, number, bogus}` still
-   * writes a number.
+   * An unreadable style falls back to the bare formatter.
    */
   function argument(token: FunctionArg): Message {
     const value = key(token.arg);
@@ -114,7 +105,6 @@ export function compileMessage(icu: string): Message {
     }
   }
 
-  /** Build the switch for a `plural`, `selectordinal` or `select`. */
   function choice(token: Select): Message {
     const value = key(token.arg);
     // No prototype, so a branch named `__proto__` is an ordinary key
@@ -134,7 +124,6 @@ export function compileMessage(icu: string): Message {
     return offset === 0 ? [kind, value, cases] : [kind, value, cases, offset];
   }
 
-  /** One token, as the node it contributes. */
   function fragment(token: Token): Message {
     switch (token.type) {
       case 'content':
@@ -151,7 +140,6 @@ export function compileMessage(icu: string): Message {
     }
   }
 
-  /** A run of tokens, as one node. */
   function pattern(tokens: Token[]): Message {
     return concat(tokens.map(fragment));
   }

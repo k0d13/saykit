@@ -40,10 +40,8 @@ describe('Say', () => {
     };
     expect(props.html).toBe('<name/> world');
     expect(props.whitespace).toBe(false);
-    // The value props reach `say.call` still prefixed, the runtime does the
-    // single strip, with the id merged in and `whitespace` removed. Asserted
-    // exactly, so a renderer prop leaking into the descriptor fails here
-    // rather than reaching the runtime
+    // Value props reach `say.call` still prefixed, with the id merged and `whitespace` removed.
+    // Asserted exactly, so a leaked renderer prop fails
     expect(call).toHaveBeenCalledWith({ id: 'greet', _name: bold });
 
     // A slot that maps to a valid element clones it; other slots pass the tag through
@@ -84,10 +82,8 @@ describe('Say', () => {
       whitespace?: boolean;
       components: (tag?: string) => unknown;
     };
-    // The real id still reaches `say.call` and the value named after it does
-    // not displace it, since the two live in different namespaces until the
-    // runtime strips one underscore. The `whitespace` flag is destructured out
-    // for the renderer, while a value of that name rides along untouched
+    // The id and a value named `id` stay apart until the runtime strips `_`.
+    // `whitespace` is taken by the renderer, while a value of that name passes through
     expect(call).toHaveBeenCalledWith({ id: 'greet', _id: bold, _whitespace: bold });
     expect(props.whitespace).toBe(false);
     expect(typeof props.components('id')).toBe('function');

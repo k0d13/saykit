@@ -65,8 +65,6 @@ export function Say(props: {
 }
 
 export namespace Say {
-  // ===== Macros ===== //
-
   /**
    * Define a pluralised message.
    *

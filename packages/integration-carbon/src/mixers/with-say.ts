@@ -87,19 +87,15 @@ export function createWithSay(catalogue: Catalogue): WithSay {
   ) {
     if (cache.has(Base)) return cache.get(Base)!;
 
-    if (Base.prototype instanceof BaseCommand) {
-      const Derived = createSayCommand(catalogue, Base as typeof BaseCommand);
-      cache.set(Base, Derived);
-      return Derived;
-    }
+    let Derived: AbstractConstructor;
+    if (Base.prototype instanceof BaseCommand)
+      Derived = createSayCommand(catalogue, Base as typeof BaseCommand);
+    else if (Base.prototype instanceof BaseComponent || Base === Modal)
+      Derived = createSayComponent(Base as typeof BaseComponent);
+    else throw new Error('Invalid base class');
 
-    if (Base.prototype instanceof BaseComponent || Base === Modal) {
-      const Derived = createSayComponent(Base as typeof BaseComponent);
-      cache.set(Base, Derived);
-      return Derived;
-    }
-
-    throw new Error('Invalid base class');
+    cache.set(Base, Derived);
+    return Derived;
   } as WithSay;
 }
 
@@ -120,8 +116,8 @@ function createSayCommand<Args extends unknown[], Instance extends BaseCommand>(
         return acc;
       }, {});
 
-      // Discord takes one set of names and localisations for the rest, so the
-      // catalogue's first locale is the one the command is registered under
+      // Discord takes one name plus localisations, so the first locale is what the command
+      // registers as
       const options = combineCommandOptions(records, catalogue.locales[0]);
       Object.assign(this, options);
     }

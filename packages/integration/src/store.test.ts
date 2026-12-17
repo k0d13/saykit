@@ -168,8 +168,7 @@ describe('Store#set', () => {
     const first = store.set('fr');
     const second = store.set('de');
 
-    // The later switch lands first; the earlier one is stale by the time its
-    // own load resolves, and must not overwrite it
+    // The later switch lands first, so the earlier load is stale
     resolvers.get('de')?.({ greeting: 'Hallo' });
     await second;
     expect(store.say.locale).toBe('de');
@@ -193,15 +192,13 @@ describe('Store#set', () => {
     store.subscribe(listener);
 
     const switching = store.set('de');
-    // Asked for while the load is still in flight: the store is on 'en' and
-    // staying there, so the pending switch has been called off
+    // Switching back mid-load calls off the pending switch
     expect(store.set('en')).toBeUndefined();
 
     resolve({ greeting: 'Hallo' });
     await switching;
     expect(store.say.locale).toBe('en');
-    // The switch back landed on the view that was already current, so there
-    // was never a change to report
+    // The view never changed, so nothing is reported
     expect(listener).not.toHaveBeenCalled();
   });
 
@@ -213,9 +210,7 @@ describe('Store#set', () => {
     const store = createStore(catalogue, 'en');
 
     const first = store.set('de');
-    // Same locale, still loading: the same switch comes back rather than
-    // `undefined`, so awaiting it waits for the switch instead of resuming
-    // while the store is still on 'en'
+    // Awaiting a repeat call must wait for the switch still in flight
     const second = store.set('de');
     expect(second).toBe(first);
 
@@ -261,9 +256,7 @@ describe('Store#subscribe', () => {
   });
 
   it('gives a new view identity per locale, and the same one on the way back', () => {
-    // What a `useSyncExternalStore` snapshot compares: the identity changes
-    // with the locale, and a catalogue memoises, so returning to a locale
-    // returns to its view
+    // `useSyncExternalStore` compares view identity, which follows the locale
     const store = createStore(make(), 'en');
     const en = store.say;
 

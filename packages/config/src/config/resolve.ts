@@ -3,8 +3,9 @@ import picomatch from 'picomatch';
 import type { Formatter, Message, ParsedConfig, Transformer } from './schema.js';
 
 /** A path as a forward-slash id relative to `root`, the form every glob is matched against. */
-export const toId = (root: string, path: string) =>
-  relative(root, resolve(root, path.replace(/\?.*$/, ''))).replaceAll('\\', '/');
+export function toId(root: string, path: string) {
+  return relative(root, resolve(root, path.replace(/\?.*$/, ''))).replaceAll('\\', '/');
+}
 
 export interface Bucket {
   readonly include: readonly string[];
@@ -58,13 +59,11 @@ function resolveBucket(root: string, input: ParsedConfig['buckets'][number]): Bu
       return {
         id,
         message: entry.message,
-        // Declaring a message declares the source string, so it is its own
-        // translation in the source locale, exactly as an extracted one is
+        // The declared string is its own source-locale translation, as an extracted one is
         translation: entry.message,
         context: 'context' in entry ? entry.context : undefined,
         comments: ('comments' in entry ? entry.comments : undefined) ?? [],
-        // There is no call site to point a translator at, which is the whole
-        // reason the message is declared here
+        // No call site to point a translator at
         references: [],
       };
     }),

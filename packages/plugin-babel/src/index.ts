@@ -12,7 +12,7 @@ declare module '@babel/core' {
  *
  * Catalogues load as the plain `.js` modules the CLI compiles, so nothing is intercepted.
  */
-export default (_api: ConfigAPI): PluginObj => {
+export default function sayKitPlugin(_api: ConfigAPI): PluginObj {
   const config = loadConfig();
 
   return {
@@ -27,4 +27,4 @@ export default (_api: ConfigAPI): PluginObj => {
       return parse(config.transform(code, id) ?? code, opts);
     },
   };
-};
+}

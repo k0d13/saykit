@@ -10,13 +10,9 @@ import {
 } from './types.js';
 
 /**
- * What `#` means at the point in the message being converted.
- *
- * `undefined` is outside any `plural` or `ordinal`, where `#` is an ordinary
- * character. Inside one it names the selector `#` stands for, which is both the
- * argument that may be written as `#` and the signal that a literal `#` has to
- * be escaped. A `select` nested inside a plural inherits it, `#` reaches
- * through, while a nested plural replaces it with its own selector.
+ * What `#` means here: `undefined` outside `plural`/`ordinal`, otherwise the selector it stands
+ * for,
+ * and a literal `#` must be escaped. A nested `select` inherits it, a nested plural replaces it.
  */
 type HashScope = string | undefined;
 
@@ -27,10 +23,8 @@ export function convertMessageToIcu(message: Message) {
         return escapeIcuLiteral(String(message.text), hash !== undefined);
 
       case message instanceof ArgumentMessage: {
-        // The selector of the plural this sits in, written as the plural's own
-        // `#`. The two are the same value and the same prop, and `#` is the
-        // spelling a translator expects to move around the sentence. An
-        // argument that formats itself is not interchangeable with it
+        // The plural's own selector is written `#`, the spelling translators expect.
+        // A formatted argument is not interchangeable with it
         if (!message.format && hash !== undefined && String(message.identifier) === hash)
           return '#';
 
@@ -41,10 +35,8 @@ export function convertMessageToIcu(message: Message) {
       }
 
       case message instanceof ElementMessage: {
-        // A childless element is self-closing, so a translator has nowhere to
-        // insert content that the element never expected. This tracks the
-        // source: an element written as a pair stays a pair, even when its
-        // children happen to render to nothing
+        // Self-closing only if childless in source, so translators cannot insert unexpected content.
+        // A pair whose children render to nothing stays a pair
         if (message.children.length === 0) return `<${String(message.identifier)}/>`;
         const children = message.children.map((m) => internalConvertMessageToIcu(m, hash)).join('');
         return `<${String(message.identifier)}>${children}</${String(message.identifier)}>`;
@@ -60,8 +52,7 @@ export function convertMessageToIcu(message: Message) {
           .map(({ identifier, value }) => `  ${identifier} {${value}}\n`)
           .join('');
         const format = message.kind === 'ordinal' ? 'selectordinal' : message.kind;
-        // `select` matches its cases as literal strings and has no number to
-        // offset, so an offset there would be invalid ICU rather than a no-op
+        // `select` has no number to offset, so an offset there would be invalid ICU
         const offset =
           message.offset === undefined || message.kind === 'select'
             ? ''

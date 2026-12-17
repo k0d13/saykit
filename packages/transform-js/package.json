@@ -33,6 +33,10 @@
       "types": "./dist/parser.d.mts",
       "default": "./dist/parser.mjs"
     },
+    "./transformer": {
+      "types": "./dist/transformer.d.mts",
+      "default": "./dist/transformer.mjs"
+    },
     "./generator": {
       "types": "./dist/generator.d.mts",
       "default": "./dist/generator.mjs"

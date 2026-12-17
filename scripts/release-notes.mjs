@@ -1,11 +1,5 @@
-// Builds the body for the single GitHub release that covers a version bump.
-//
-// Every publishable package shares one version (see the `fixed` group in
-// .changeset/config.json), so the release notes are just each package's
-// changelog section for that version, concatenated.
-//
-// Writes RELEASE_NOTES.md and exports `version` to $GITHUB_OUTPUT when running
-// in Actions; prints the notes to stdout otherwise.
+// Builds the notes for one GitHub release: each publishable package's changelog section for the
+// shared version. In Actions writes RELEASE_NOTES.md and `version` to $GITHUB_OUTPUT, else prints
 
 import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -69,10 +63,8 @@ if (packages.length === 0) {
 
 const versions = [...new Set(packages.map((pkg) => pkg.version))];
 
-// A single tag only makes sense once the whole workspace shares a version.
-// Packages predating the merged `fixed` group are still on their old versions
-// until the next release bumps everything in lockstep, so emit nothing and let
-// the caller skip tagging rather than failing the pipeline.
+// A single tag needs one shared version. Packages predating the `fixed` group lag until the
+// next release, so emit nothing and let the caller skip tagging
 if (versions.length > 1) {
   process.stderr.write(
     `Skipping release notes: packages are on mixed versions (${versions.join(', ')}).\n`,

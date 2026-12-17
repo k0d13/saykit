@@ -9,11 +9,8 @@ import {
 } from '@saykit/config/messages';
 
 /**
- * Whether a message is one formatted value and nothing else: `say.date(x)` on
- * its own rather than inside a sentence. The style and the locale already
- * decide what it renders as, so there is nothing in it for a translator to
- * change: it is never extracted, and the call carries the message itself
- * rather than an id to look one up by.
+ * Whether a message is a single formatted value, e.g. `say.date(x)`. It has nothing to translate,
+ * so it is never extracted and the call carries the message itself instead of an id.
  */
 export function isLoneArgument(message: CompositeMessage) {
   const [child] = message.children;
@@ -21,8 +18,7 @@ export function isLoneArgument(message: CompositeMessage) {
 }
 
 /**
- * The property a call looks its message up by: an id into the catalogue, or the
- * message itself, compiled as the CLI compiles a catalogue's, when nothing was extracted.
+ * The call's lookup property: a catalogue id, or the compiled message when nothing was extracted.
  */
 export function generateDescriptorProperty(message: CompositeMessage) {
   if (isLoneArgument(message))
@@ -35,46 +31,35 @@ export function generateDescriptorProperty(message: CompositeMessage) {
 }
 
 export function generateSayCallExpression(message: CompositeMessage) {
-  const children = generateChildExpressions(message.children);
+  const children = collectPlaceholders(message.children);
 
   const properties = t.objectExpression([
     generateDescriptorProperty(message),
-    // An identifier can repeat, the same argument interpolated twice, but it
-    // is one property either way.
-    //
-    // Every value is emitted behind an underscore, which both makes a numbered
-    // identifier a valid property name and keeps the message's values out of
-    // the descriptor's own namespace: an argument named `id` no longer
-    // displaces the message being looked up. The runtime strips exactly one
-    // underscore back off
-    ...[...new Map(children).entries()].map(([ident, expr]) =>
-      t.objectProperty(t.identifier(`_${ident}`), expr),
-    ),
+    // A repeated identifier is still one property. The `_` prefix keeps numbered names valid and
+    // stops an argument named `id` displacing the descriptor's own; the runtime strips one `_`
+    ...[...children].map(([ident, expr]) => t.objectProperty(t.identifier(`_${ident}`), expr)),
   ]);
 
   return t.callExpression(t.memberExpression(message.accessor, t.identifier('call')), [properties]);
 }
 
-function generateChildExpressions(messages: Message[]) {
-  return messages.reduce<[string, t.Expression][]>((c, m) => {
-    if (m instanceof ArgumentMessage) {
-      c.push([String(m.identifier), m.expression]);
-    }
+/** The expression behind each placeholder name, at any depth. */
+export function collectPlaceholders(messages: Message[], found = new Map<string, t.Expression>()) {
+  for (const message of messages) {
+    if (
+      message instanceof ArgumentMessage ||
+      message instanceof ElementMessage ||
+      message instanceof ChoiceMessage
+    )
+      found.set(String(message.identifier), message.expression);
 
-    if (m instanceof ElementMessage) {
-      c.push([String(m.identifier), m.expression]);
-      c.push(...generateChildExpressions(m.children));
-    }
-
-    if (m instanceof ChoiceMessage) {
-      c.push([String(m.identifier), m.expression]);
-      c.push(...generateChildExpressions(m.branches.map((b) => b.value)));
-    }
-
-    if (m instanceof CompositeMessage) {
-      c.push(...generateChildExpressions(m.children));
-    }
-
-    return c;
-  }, []);
+    if (message instanceof ElementMessage || message instanceof CompositeMessage)
+      collectPlaceholders(message.children, found);
+    if (message instanceof ChoiceMessage)
+      collectPlaceholders(
+        message.branches.map((branch) => branch.value),
+        found,
+      );
+  }
+  return found;
 }

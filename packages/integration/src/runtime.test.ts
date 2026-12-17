@@ -3,8 +3,7 @@ import { dateTimeFormat, numberFormat, pluralRules, toDate, toNumeric } from './
 
 describe('formatters', () => {
   it('keeps one per kind, locale and options bag', () => {
-    // Constructing an `Intl` object is the expensive half, so a second message
-    // asking for the same one has to reach it
+    // Constructing an `Intl` object is expensive, so it must be shared
     expect(numberFormat('en-US')).toBe(numberFormat('en-US'));
     expect(numberFormat('en-US', { style: 'percent' })).not.toBe(numberFormat('en-US'));
     expect(numberFormat('fr-FR')).not.toBe(numberFormat('en-US'));
@@ -25,7 +24,7 @@ describe('toNumeric', () => {
     expect(toNumeric({ valueOf: () => 42 })).toBe(42);
   });
 
-  // The precision is the whole point of writing one
+  // Keeps precision
   it('keeps a bigint a bigint', () => {
     expect(toNumeric(10n ** 25n)).toBe(10n ** 25n);
   });

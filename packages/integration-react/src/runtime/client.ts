@@ -48,8 +48,7 @@ export function SayProvider({
   // Read out, so a fresh options literal per render does not rebuild the store
   const bidiIsolation = options?.bidiIsolation;
 
-  // One locale and no catalogue, so this store holds the only view there is.
-  // Consumers then read a store either way, and `useSay` has one shape
+  // One locale and no catalogue, wrapped in a store so `useSay` has one shape
   const held = useMemo(() => {
     if (store) return store;
     if (locale === undefined || !messages)
@@ -78,15 +77,11 @@ export function SayProvider({
 export function useSay(): View {
   const store = useContext(SayContext);
   if (!store) throw new Error("'useSay' must be used within a 'SayProvider'");
-  // Called on the store rather than passed as a bare reference, so a `Store`
-  // written as a class, whose `subscribe` reads `this`, works too. Memoised,
-  // since a new function each render would resubscribe on each one
+  // Called on the store so a class-based `Store` keeps `this`.
+  // Memoised, as a new function each render would resubscribe
   const subscribe = useMemo(() => (listener: () => void) => store.subscribe(listener), [store]);
 
-  // A view's identity changes only when the locale does, and a catalogue hands
-  // the same view back for a locale returned to, so this is a stable snapshot.
-  // The server snapshot is the same read: either store holds one view at the
-  // point the tree was rendered
+  // Stable snapshot, on server too: view identity only changes with locale, as views are reused
   return useSyncExternalStore(
     subscribe,
     () => store.say,

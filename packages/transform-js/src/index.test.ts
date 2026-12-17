@@ -26,11 +26,8 @@ describe('createJsTransformer.extract', () => {
     expect(message!.references).toEqual(['file.ts:1']);
   });
 
-  // The same value written twice is one value. Numbering it twice asks the
-  // caller to supply it under two props and a translator to keep two holes in
-  // step, for a sentence that only ever had one thing in it.
-  // `#` is how ICU spells the plural's own selector, so interpolating it into a
-  // branch is how a case is written, and a `#` an author typed is text
+  // The same value written twice is one placeholder.
+  // `#` is ICU's spelling of the plural's selector, and a `#` an author typed is text
   it('writes a selector interpolated into its own branch as a hash', () => {
     const [message] = transformer.extract(
       'const x = say.plural(count, { one: `${count} item`, other: `${count} items` });',

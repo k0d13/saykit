@@ -94,8 +94,8 @@ describe('compile', () => {
   });
 
   it('keeps a fallback translation when the more specific locale is untranslated', () => {
-    // PO carries the source text in `msgid` even when `msgstr` is empty, so an untranslated en-NZ
-    // entry must not displace the en-GB translation. JSON reports a missing key as entirely empty
+    // PO keeps the source in `msgid` when `msgstr` is empty (JSON reports a missing key as empty),
+    // and an untranslated en-NZ entry must not displace the en-GB translation
     const { config, write, read } = project({
       config: `{ locales: ['en', 'en-GB', 'en-NZ'], fallbackLocales: { 'en-NZ': ['en-GB'] } }`,
     });

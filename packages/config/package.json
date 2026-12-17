@@ -66,7 +66,6 @@
     "@messageformat/number-skeleton": "2.0.0-0",
     "@messageformat/parser": "^5.2.0",
     "commander": "^15.1.0",
-    "js-sha256": "^1.1.0",
     "picomatch": "^4.0.7",
     "zod": "^4.6.7"
   },

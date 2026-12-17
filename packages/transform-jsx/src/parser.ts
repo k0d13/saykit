@@ -14,10 +14,11 @@ import {
 import { getTranslatorComments, unwrapPlaceholder } from '@saykit/transform-js/parser';
 
 /**
- * Attribute used to name the ICU tag an embedded element extracts as, e.g.
- * `<a say-tag="link">` becomes `<link></link>` rather than `<0></0>`. It never
- * reaches the real element.
+ * Attribute naming the ICU tag an element extracts as: `<a say-tag="link">` becomes
+ * `<link></link>` rather than `<0></0>`. It never reaches the real element.
  */
+type Attributes = t.JSXOpeningElement['attributes'];
+
 const TAG_ATTRIBUTE = 'say-tag';
 
 // A tag name is also used as a JSX prop name
@@ -29,33 +30,23 @@ export function parseJSXContainerElement(element: t.JSXElement): CompositeMessag
   if (!processed) return null;
   const [accessor] = processed;
 
-  const children = buildMessageChildren(element);
-
-  const descriptorId = findAttributeValueIfStringLiteralAsString(
-    element.openingElement.attributes,
-    'id',
-  );
-  const descriptorContext = findAttributeValueIfStringLiteralAsString(
-    element.openingElement.attributes,
-    'context',
-  );
-  const whitespace = findAttributeValueAsBoolean(element.openingElement.attributes, 'whitespace');
-
   return new CompositeMessage(
-    { id: descriptorId, context: descriptorContext },
+    getDescriptor(element.openingElement.attributes),
     getTranslatorComments(element.leadingComments),
     getReferences(element),
-    children,
+    buildMessageChildren(element),
     accessor as t.Expression,
-    whitespace,
+    getBooleanAttribute(element.openingElement.attributes, 'whitespace'),
   );
 }
 
-/**
- * A self-closing `Say` element. Comments are passed in rather than read off the
- * node, since they were written in front of the element as a whole and Babel
- * attaches them there.
- */
+function getDescriptor(attributes: Attributes) {
+  return {
+    id: getStringAttribute(attributes, 'id'),
+    context: getStringAttribute(attributes, 'context'),
+  };
+}
+
 export function parseJSXOpeningElement(
   element: t.JSXOpeningElement,
   comments?: readonly t.Comment[] | null,
@@ -65,15 +56,9 @@ export function parseJSXOpeningElement(
   if (!processed) return null;
   const [accessor, kind] = processed;
 
-  const descriptorId = findAttributeValueIfStringLiteralAsString(element.attributes, 'id');
-  const descriptorContext = findAttributeValueIfStringLiteralAsString(
-    element.attributes,
-    'context',
-  );
-
   const wrap = (children: Message[]) =>
     new CompositeMessage(
-      { id: descriptorId, context: descriptorContext },
+      getDescriptor(element.attributes),
       getTranslatorComments(comments),
       getReferences(element),
       children,
@@ -106,9 +91,7 @@ export function parseJSXOpeningElement(
             value: parseJSXElement(a.value.expression, true),
           });
         } else if (t.isJSXFragment(a.value.expression)) {
-          // A branch is a sentence rather than an element, so a fragment around
-          // one is how JSX writes a case that interpolates: `one={<>{n} day</>}`
-          // for the `# day` a plain string attribute cannot express
+          // A fragment is how JSX writes an interpolating branch: `one={<>{n} day</>}`
           const fragment = a.value.expression;
           b.push({
             identifier,
@@ -125,17 +108,17 @@ export function parseJSXOpeningElement(
 
     for (const branch of branches) validateBranchIdentifier(kind, branch.identifier);
 
-    const initialiser = findAttributeValueIfExpressionOrStringLiteral(element.attributes, '_');
+    const initialiser = getValueAttribute(element.attributes, '_');
     if (!initialiser) return null;
     const [identifier, selector] = unwrapPlaceholder(initialiser);
     return wrap([new ChoiceMessage(kind, identifier, branches, selector, offset)]);
   }
 
   if (typeof kind === 'string' && isArgumentType(kind)) {
-    const initialiser = findAttributeValueIfExpressionOrStringLiteral(element.attributes, '_');
+    const initialiser = getValueAttribute(element.attributes, '_');
     if (!initialiser) return null;
 
-    const style = findAttributeValueIfStringLiteralAsString(element.attributes, 'style');
+    const style = getStringAttribute(element.attributes, 'style');
     if (style !== undefined) validateArgumentStyle(kind, style);
 
     const [identifier, value] = unwrapPlaceholder(initialiser);
@@ -145,12 +128,8 @@ export function parseJSXOpeningElement(
   return null;
 }
 
-/**
- * The `offset` a plural subtracts from its selector before `#` is formatted.
- * See the JS parser's counterpart: the constraints are the same, only the
- * syntax carrying it differs.
- */
-function findPluralOffset(attributes: t.JSXOpeningElement['attributes']) {
+/** The plural's `offset`, with the same constraints as the JS parser's counterpart. */
+function findPluralOffset(attributes: Attributes) {
   for (const attribute of attributes) {
     if (!t.isJSXAttribute(attribute)) continue;
     if (getAttributeNameAsString(attribute) !== 'offset') continue;
@@ -164,11 +143,8 @@ function findPluralOffset(attributes: t.JSXOpeningElement['attributes']) {
 }
 
 /**
- * The children the JSX transform itself would compile, so a message extracts as
- * the text that renders. Text children come back with their whitespace
- * collapsed the way JSX collapses it: a line break and its indentation are
- * layout and disappear, while two lines that both hold text rejoin with one
- * space. Expression containers come back unwrapped, and a comment as nothing.
+ * The children the JSX transform would compile, so a message extracts as the rendered text:
+ * whitespace collapsed as JSX does, expression containers unwrapped, comments dropped.
  */
 function buildMessageChildren(element: t.JSXElement | t.JSXFragment, into: Message[] = []) {
   return t.react.buildChildren(element).reduce<Message[]>((p, c) => {
@@ -179,9 +155,7 @@ function buildMessageChildren(element: t.JSXElement | t.JSXFragment, into: Messa
     } else if (t.isJSXElement(c)) {
       p.push(parseJSXElement(c, true));
     } else if (t.isJSXFragment(c)) {
-      // A fragment renders no element of its own, so it is not a tag a
-      // translator could move: its children belong to the sentence around it,
-      // and folding them in is what the rendered output already looks like
+      // A fragment renders no element, so its children belong to the surrounding sentence
       buildMessageChildren(c, p);
     } else if (t.isExpression(c)) {
       const [identifier, value] = unwrapPlaceholder(c);
@@ -192,11 +166,7 @@ function buildMessageChildren(element: t.JSXElement | t.JSXFragment, into: Messa
   }, into);
 }
 
-/**
- * Add text to the message, folding it into the literal in front of it when
- * there is one, so `Hello{' '}world` is three children in the source and one
- * run of text in the catalogue.
- */
+/** Append text, merging into a preceding literal so `Hello{' '}world` is one run of text. */
 function pushLiteral(messages: Message[], text: string) {
   if (!text) return;
 
@@ -209,20 +179,14 @@ function pushLiteral(messages: Message[], text: string) {
 }
 
 /**
- * The text a child renders as, when that is knowable at build time: a text
- * child, already collapsed into a string by `buildChildren`, or an expression
- * holding a literal with nothing interpolated into it.
- *
- * The second is what makes `{' '}` the way to write whitespace that has to
- * survive a line break, since it extracts as the space it renders as.
+ * The text a child renders as, if knowable at build time. This lets `{' '}` preserve
+ * whitespace across a line break.
  */
 function getExpressionAsLiteralText(expression: t.Node) {
   if (t.isStringLiteral(expression)) return expression.value;
-  // A number renders as the text `String()` makes of it, and reads as content
-  // in the sentence rather than as a value anything supplies
+  // A number is sentence content, not a value the caller supplies
   if (t.isNumericLiteral(expression)) return String(expression.value);
-  // A signed number is a unary operator applied to a literal rather than a
-  // literal of its own, but `{-1}` is still a number written into a sentence
+  // A signed number such as `{-1}` is a unary expression, not a literal
   if (
     t.isUnaryExpression(expression) &&
     (expression.operator === '-' || expression.operator === '+') &&
@@ -232,15 +196,11 @@ function getExpressionAsLiteralText(expression: t.Node) {
       expression.operator === '-' ? -expression.argument.value : expression.argument.value,
     );
   }
-  // JSX renders no child at all for these, so the sentence has a gap where the
-  // expression is and nothing to put in it
+  // JSX renders nothing for these
   if (t.isBooleanLiteral(expression) || t.isNullLiteral(expression)) return '';
-  // A template literal with nothing interpolated is a string literal written
-  // with different quotes, and renders as one
   if (t.isTemplateLiteral(expression) && expression.expressions.length === 0) {
     const [chunk] = expression.quasis;
-    // Nothing interpolated means exactly one chunk, and a chunk only fails to
-    // cook for an escape that is a syntax error outside a tagged template
+    // One chunk, which only fails to cook on an escape that is a syntax error here anyway
     /* v8 ignore next */
     return chunk?.value.cooked ?? '';
   }
@@ -293,10 +253,8 @@ export function parseJSXElement(element: t.JSXElement, fallback?: boolean): Mess
 }
 
 /**
- * Read the tag name off an embedded element and remove the attribute so it
- * never reaches the rendered element. Only static strings name a tag; anything
- * else is left in place and the element falls back to an auto-incremented
- * identifier.
+ * Read and remove the element's tag name attribute. Only static strings name a tag; otherwise
+ * it is left in place and the element is auto-numbered.
  */
 function takeElementTag(element: t.JSXElement) {
   const attributes = element.openingElement.attributes;
@@ -333,48 +291,32 @@ function getAttributeNameAsString(attribute: t.JSXAttribute) {
   return t.isJSXIdentifier(attribute.name) ? attribute.name.name : attribute.name.name.name;
 }
 
-function findAttributeValueIfStringLiteralAsString(
-  attributes: (t.JSXAttribute | t.JSXSpreadAttribute)[],
-  identifier: string,
-) {
-  for (const attribute of attributes) {
-    if (!t.isJSXAttribute(attribute)) continue;
-    if (t.isJSXIdentifier(attribute.name) && attribute.name.name === identifier) {
-      if (t.isStringLiteral(attribute.value)) return attribute.value.value;
-    }
-  }
+function findAttribute(attributes: Attributes, name: string) {
+  return attributes.find(
+    (a): a is t.JSXAttribute => t.isJSXAttribute(a) && getAttributeNameAsString(a) === name,
+  );
+}
+
+function getStringAttribute(attributes: Attributes, name: string) {
+  const value = findAttribute(attributes, name)?.value;
+  return t.isStringLiteral(value) ? value.value : undefined;
+}
+
+function getValueAttribute(attributes: Attributes, name: string) {
+  const value = findAttribute(attributes, name)?.value;
+  if (t.isStringLiteral(value)) return value;
+  if (t.isJSXExpressionContainer(value) && t.isExpression(value.expression))
+    return value.expression;
   return undefined;
 }
 
-function findAttributeValueIfExpressionOrStringLiteral(
-  attributes: (t.JSXAttribute | t.JSXSpreadAttribute)[],
-  identifier: string,
-) {
-  for (const attribute of attributes) {
-    if (!t.isJSXAttribute(attribute)) continue;
-    if (t.isJSXIdentifier(attribute.name) && attribute.name.name === identifier) {
-      if (t.isJSXExpressionContainer(attribute.value) && t.isExpression(attribute.value.expression))
-        return attribute.value.expression;
-      if (t.isStringLiteral(attribute.value)) return attribute.value;
-    }
-  }
-  return undefined;
-}
-
-function findAttributeValueAsBoolean(
-  attributes: (t.JSXAttribute | t.JSXSpreadAttribute)[],
-  identifier: string,
-) {
-  for (const attribute of attributes) {
-    if (!t.isJSXAttribute(attribute)) continue;
-    if (!t.isJSXIdentifier(attribute.name) || attribute.name.name !== identifier) continue;
-    // Bare attribute (e.g. `whitespace`) implies `true`
-    if (attribute.value == null) return true;
-    if (
-      t.isJSXExpressionContainer(attribute.value) &&
-      t.isBooleanLiteral(attribute.value.expression)
-    )
-      return attribute.value.expression.value;
-  }
+function getBooleanAttribute(attributes: Attributes, name: string) {
+  const attribute = findAttribute(attributes, name);
+  if (!attribute) return undefined;
+  // A bare attribute such as `whitespace` means `true`
+  if (attribute.value == null) return true;
+  const { value } = attribute;
+  if (t.isJSXExpressionContainer(value) && t.isBooleanLiteral(value.expression))
+    return value.expression.value;
   return undefined;
 }

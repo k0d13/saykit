@@ -5,9 +5,7 @@ import { createUnplugin } from 'unplugin';
  * Compile catalogues into the modules the app imports, and rewrite `say` call sites into the
  * descriptors the runtime formats.
  *
- * Catalogues load as plain `.js` modules, so nothing is intercepted: they are compiled when the
- * build starts, and again in watch mode whenever a catalogue changes, which the bundler then sees
- * as an ordinary change to the generated module.
+ * Catalogues compile at build start and on change in watch mode, as plain `.js` modules.
  * One plugin rather than a list, so each bundler entry is typed as a single plugin.
  */
 export default createUnplugin<undefined, false>((_options?: never) => {
@@ -24,8 +22,7 @@ export default createUnplugin<undefined, false>((_options?: never) => {
     },
 
     watchChange(id) {
-      // A catalogue saved mid-edit can fail to parse. Report it and keep the dev server running,
-      // the next save recompiles
+      // A catalogue saved mid-edit can fail to parse; report it and let the next save recompile
       try {
         config.fileChanged(id);
       } catch (error) {

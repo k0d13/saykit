@@ -86,8 +86,7 @@ describe('generateSayCallExpression', () => {
 
     const result = generateSayCallExpression(message);
 
-    // id, then one key per non-literal child (elements/choices also emit their
-    // own children), every value behind an underscore
+    // id, then one underscored key per non-literal child (elements and choices emit theirs too)
     expect(callKeys(result)).toEqual([
       'id',
       '_name',

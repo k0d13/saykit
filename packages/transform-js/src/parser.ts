@@ -22,28 +22,28 @@ export function parseTaggedTemplateExpression(
   if (!processed) return null;
   const [accessor, descriptor] = processed;
 
-  const children = buildTemplateChildren(tagged.quasi);
+  return createMessage(tagged, descriptor, buildTemplateChildren(tagged.quasi), accessor);
+}
 
-  const descriptorId = descriptor
-    ? findPropertyValueIfStringLiteralAsString(descriptor, 'id')
-    : undefined;
-  const descriptorContext = descriptor
-    ? findPropertyValueIfStringLiteralAsString(descriptor, 'context')
-    : undefined;
+function createMessage(
+  node: t.Expression,
+  descriptor: t.ObjectExpression | null,
+  children: Message[],
+  accessor: t.Expression,
+) {
+  function read(key: string) {
+    return descriptor ? findPropertyValueIfStringLiteralAsString(descriptor, key) : undefined;
+  }
 
   return new CompositeMessage(
-    { id: descriptorId, context: descriptorContext },
-    getTranslatorComments(tagged.leadingComments),
-    tagged.loc ? [`${tagged.loc.filename}:${tagged.loc.start.line}`] : [],
+    { id: read('id'), context: read('context') },
+    getTranslatorComments(node.leadingComments),
+    node.loc ? [`${node.loc.filename}:${node.loc.start.line}`] : [],
     children,
     accessor,
   );
 }
 
-/**
- * The text and the values of a template literal, in the order they were
- * written: the message the template spells out.
- */
 function buildTemplateChildren(template: t.TemplateLiteral) {
   return template.quasis.reduce<Message[]>((c, q, i) => {
     c.push(new LiteralMessage(q.value.cooked ?? q.value.raw));
@@ -57,22 +57,6 @@ export function parseCallExpression(call: t.CallExpression): CompositeMessage | 
   const processed = processExpression(call.callee);
   if (!processed) return null;
   const [accessor, descriptor, kind] = processed;
-
-  const descriptorId = descriptor
-    ? findPropertyValueIfStringLiteralAsString(descriptor, 'id')
-    : undefined;
-  const descriptorContext = descriptor
-    ? findPropertyValueIfStringLiteralAsString(descriptor, 'context')
-    : undefined;
-
-  const wrap = (children: Message[]) =>
-    new CompositeMessage(
-      { id: descriptorId, context: descriptorContext },
-      getTranslatorComments(call.leadingComments),
-      call.loc ? [`${call.loc.filename}:${call.loc.start.line}`] : [],
-      children,
-      accessor,
-    );
 
   if (typeof kind === 'string' && ['select', 'ordinal', 'plural'].includes(kind)) {
     if (call.arguments.length !== 2) return null;
@@ -89,9 +73,8 @@ export function parseCallExpression(call: t.CallExpression): CompositeMessage | 
 
       let message: Message | null = null;
       if (!message && t.isStringLiteral(p.value)) message = new LiteralMessage(p.value.value);
-      // A branch is a sentence rather than a value, so an untagged template
-      // spells one out: `one: \`${n} day\`` for the `# day` a plain string
-      // cannot express
+      // An untagged template spells out a branch: `one: \`${n} day\``, not expressible as a plain
+      // string
       if (!message && t.isTemplateLiteral(p.value))
         message = new CompositeMessage({}, [], [], buildTemplateChildren(p.value), p.value);
       if (!message) message = parseExpression(p.value, true);
@@ -106,12 +89,12 @@ export function parseCallExpression(call: t.CallExpression): CompositeMessage | 
     for (const branch of branches) validateBranchIdentifier(kind, branch.identifier);
 
     const [identifier, value] = unwrapPlaceholder(call.arguments[0]);
-    return wrap([new ChoiceMessage(kind, identifier, branches, value, offset)]);
+    const choice = new ChoiceMessage(kind, identifier, branches, value, offset);
+    return createMessage(call, descriptor, [choice], accessor);
   }
 
   if (typeof kind === 'string' && isArgumentType(kind)) {
-    // The options object is optional: `{n, number}` is the type's own default
-    // formatting, and is the common case
+    // The options object is optional, giving the type's default formatting
     if (call.arguments.length < 1 || call.arguments.length > 2) return null;
     if (!t.isExpression(call.arguments[0])) return null;
 
@@ -123,19 +106,16 @@ export function parseCallExpression(call: t.CallExpression): CompositeMessage | 
     }
 
     const [identifier, value] = unwrapPlaceholder(call.arguments[0]);
-    return wrap([new ArgumentMessage(identifier, value, { type: kind, style })]);
+    const argument = new ArgumentMessage(identifier, value, { type: kind, style });
+    return createMessage(call, descriptor, [argument], accessor);
   }
 
   return null;
 }
 
 /**
- * The `offset` a plural subtracts from its selector before `#` is formatted, so
- * "You and 2 others" can select on a total of three.
- *
- * Read only from an integer literal: the offset is baked into the extracted
- * message, and ICU accepts neither a fractional nor a negative one. Anything
- * else stays an ordinary branch.
+ * The plural's `offset`, subtracted from the selector before `#` is formatted. Only a non-negative
+ * integer literal counts, as it is baked into the message; anything else stays a branch.
  */
 function findPluralOffset(object: t.ObjectExpression) {
   for (const property of object.properties) {
@@ -147,8 +127,6 @@ function findPluralOffset(object: t.ObjectExpression) {
   }
   return undefined;
 }
-
-//
 
 export function processExpression(
   expression: t.Node,
@@ -184,21 +162,16 @@ export function processExpression(
 
 function getExpressionAsKey(node: t.Node) {
   if (t.isIdentifier(node)) return node.name;
-  // JSX identifiers never reach this JS-only parser, being rejected upstream as
-  // non-expression call arguments, but the guard mirrors the JSX parser
+  // Unreachable here, as JSX identifiers are rejected upstream; mirrors the JSX parser
   /* v8 ignore next */
   if (t.isJSXIdentifier(node)) return node.name;
   return AUTO_INCREMENT_IDENTIFIER;
 }
 
 /**
- * Read the name off a value written as a single-key object and hand back the
- * value alone, so the wrapper never reaches the output: `${{ total: sum() }}`
- * is `{total}` rather than `{0}`.
- *
- * An inline one-key object is the only shape this claims, and it could not mean
- * anything else: interpolating an object stringifies it to `[object Object]`.
- * Anything else is returned untouched.
+ * Unwrap a single-key object into its name and value: `${{ total: sum() }}` is `{total}`, not
+ * `{0}`.
+ * Unambiguous, as interpolating an object only gives `[object Object]`.
  */
 export function unwrapPlaceholder(
   expression: t.Expression,
@@ -227,13 +200,8 @@ export function unwrapPlaceholder(
 }
 
 /**
- * Whether two placeholders sharing a name are the same placeholder, and so
- * compile to one prop a translator can move around the sentence freely.
- *
- * A value is compared whole: the same variable interpolated twice is one value,
- * while `${name}` beside `${{ name: author.name }}` is two things claiming one
- * name. An element is compared on its opening element alone, since its children
- * come from the translation rather than the source.
+ * Whether two placeholders sharing a name compile to one prop. Values compare whole; elements
+ * compare by opening element only, since their children come from the translation.
  */
 export function isEquivalentPlaceholder(a: any, b: any) {
   if (t.isJSXElement(a) || t.isJSXElement(b)) {
@@ -279,8 +247,6 @@ export function parseExpression(expression: t.Expression, fallback?: boolean) {
   }
 }
 
-//
-
 function getPropertyNameAsString(key: t.ObjectProperty['key']) {
   if (t.isIdentifier(key)) return key.name;
   if (t.isStringLiteral(key)) return key.value;
@@ -305,9 +271,8 @@ function findPropertyValueIfStringLiteralAsString(object: t.ObjectExpression, ke
 const TRANSLATOR_COMMENT_PREFIX = 'translators:';
 
 /**
- * The notes a translator is meant to read, taken from the comments above a
- * message: `// TRANSLATORS: keep this under 20 characters`. A comment without
- * the marker is a note to whoever is reading the code, and stays there.
+ * Comments marked for translators, e.g. `// TRANSLATORS: keep this under 20 characters`.
+ * Unmarked comments are for code readers.
  */
 export function getTranslatorComments(comments: readonly t.Comment[] | null | undefined) {
   return (comments ?? []).reduce<string[]>((a, c) => {
@@ -319,11 +284,8 @@ export function getTranslatorComments(comments: readonly t.Comment[] | null | un
 }
 
 /**
- * The comments written in front of a message, in the order they were written.
- *
- * Babel attaches a comment on its own line to whatever node begins at it, so a
- * message is rarely the node holding its own notes. Walking out to the
- * statement gathers them from wherever they landed.
+ * The comments in front of a message, in source order. Babel attaches them to whichever node
+ * starts there, so this walks out to the statement to gather them.
  */
 export function collectLeadingComments(path: NodePath<t.Node>) {
   const levels: (readonly t.Comment[])[] = [];
@@ -337,31 +299,27 @@ export function collectLeadingComments(path: NodePath<t.Node>) {
     /* v8 ignore next */
     if (!parent) break;
 
-    // Among JSX children a comment is written as `{/* … */}`, an element of the
-    // list rather than something attached to the element it describes
+    // A comment among JSX children is a `{/* … */}` sibling, not attached to the element
     if (t.isJSXElement(parent.node) || t.isJSXFragment(parent.node)) {
       levels.push(getPrecedingJSXComments(parent.node, current.node));
       break;
     }
 
-    // A statement is the widest thing a comment above a message can belong to,
-    // since anything further out wraps code the message is only one part of. An
-    // export is the exception, being a wrapper around the statement itself
+    // Stop at the statement, as anything further out wraps more than the message.
+    // Exports are the exception, being wrappers around the statement itself
     if (t.isStatement(current.node) && !t.isExportDeclaration(parent.node)) break;
 
     current = parent;
   }
 
-  // Innermost first on the way up, and outermost first in the source. A comment
-  // that landed on an ancestor is also reachable through a descendant whose own
-  // list this traversal already filled in, so identity dedupes the overlap
+  // Reverse into source order. An ancestor's comment can also appear on a descendant already
+  // filled in by this traversal, so dedupe by identity
   return [...new Set(levels.reverse().flat())];
 }
 
 /**
- * The comments in the `{/* … *\/}` children standing immediately in front of an
- * element, which is how a comment about a message is written inside JSX. Only
- * the whitespace that lays the markup out may come between them.
+ * The comments in `{/* … *\/}` children immediately before an element, separated only by
+ * layout whitespace.
  */
 function getPrecedingJSXComments(parent: t.JSXElement | t.JSXFragment, node: t.Node) {
   const index = parent.children.indexOf(node as t.JSXElement);

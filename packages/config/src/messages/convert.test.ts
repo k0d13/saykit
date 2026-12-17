@@ -241,8 +241,7 @@ describe('convertMessageToIcu', () => {
     expect(convertMessageToIcu(message)).toContain("other {'#'}");
   });
 
-  // `select` matches literal strings and has no number to offset, so emitting
-  // one would be invalid ICU rather than a harmless no-op
+  // `select` has no number to offset, so emitting one would be invalid ICU
   it('should drop an offset on a select', () => {
     const message = new ChoiceMessage(
       'select',

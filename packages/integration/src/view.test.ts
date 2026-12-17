@@ -42,8 +42,7 @@ describe('createView', () => {
   });
 
   it('is what a catalogue memoises, so a direct view is a second value', () => {
-    // Same messages, same locale, but built outside the catalogue: views are
-    // memoised per catalogue rather than interned globally
+    // Views are memoised per catalogue, not interned globally
     expect(createView('en', messages.en)).not.toBe(make().locale('en'));
   });
 });

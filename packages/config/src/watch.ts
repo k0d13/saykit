@@ -44,12 +44,8 @@ export function watchDirectory(
 }
 
 /**
- * Recompile a bucket whenever one of its catalogues changes, so editing `en.po` rewrites `fr.js`
- * and the bundler sees an ordinary module change.
- *
- * Each bucket is watched from the directory its catalogues all sit under, its output up to the
- * first placeholder: `src/locales/{locale}.po` gives `src/locales`, and
- * `_locales/{locale}/messages.json` gives `_locales`.
+ * Recompile a bucket whenever one of its catalogues changes. Each is watched from its output path
+ * up to the first placeholder: `_locales/{locale}/messages.json` watches `_locales`.
  */
 export function watchCatalogues(config: Resolved) {
   const stops = config.buckets.map((bucket) => {

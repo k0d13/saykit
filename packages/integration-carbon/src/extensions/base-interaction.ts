@@ -1,6 +1,6 @@
 import { type APIInteraction, BaseInteraction } from '@buape/carbon';
-import type { Catalogue, View } from 'saykit';
-import { kSay } from '#/constants.js';
+import type { View } from 'saykit';
+import { defineSay } from './define-say.js';
 
 declare module '@buape/carbon' {
   // oxlint-disable-next-line no-unused-vars
@@ -10,21 +10,9 @@ declare module '@buape/carbon' {
 }
 
 export function applyBaseInteractionExtension() {
-  Object.defineProperty(BaseInteraction.prototype, 'say', {
-    get<T extends Extract<APIInteraction, { locale: string }>>(this: BaseInteraction<T>) {
-      const catalogue = Reflect.get(globalThis, kSay) as Catalogue | undefined;
-      if (!catalogue)
-        throw new Error('No catalogue registered, add SayPlugin to your Carbon client');
-
-      // Views are immutable and memoised, so an interaction reads one rather
-      // than cloning the catalogue to keep its locale to itself
-      return catalogue.locale(catalogue.match([this.rawData.locale]));
-    },
-  });
-
-  return () => {
-    Object.defineProperty(BaseInteraction.prototype, 'say', {
-      value: undefined,
-    });
-  };
+  type Interaction = BaseInteraction<Extract<APIInteraction, { locale: string }>>;
+  return defineSay<Interaction>(
+    BaseInteraction.prototype,
+    (interaction) => interaction.rawData.locale,
+  );
 }

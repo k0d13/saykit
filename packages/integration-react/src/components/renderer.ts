@@ -28,9 +28,8 @@ export function Renderer({
   function getComponent(tag?: string) {
     if (typeof components === 'function') {
       const resolved = components(tag) ?? tag;
-      // `parseNode` always passes a tag string, so `resolved` is only nullish
-      // in the unreachable case where the resolver returns nothing for a
-      // missing tag
+      // `resolved` is only nullish if the resolver returns nothing for a missing tag, which is
+      // unreachable
       /* v8 ignore next */
       return resolved ?? Fragment;
     }

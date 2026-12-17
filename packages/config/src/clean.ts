@@ -9,10 +9,8 @@ export interface CleanResult {
 }
 
 /**
- * Cleaning only ever subtracts. Entries are dropped when the source no longer has the key
- * (orphans) or when they carry no translation (dead weight, the loader falls back to the source
- * string anyway). Source keys missing from a locale are deliberately *not* added, that's the
- * TMS's job
+ * Only ever removes: orphaned keys, and untranslated entries (the loader falls back to source).
+ * Keys missing from a locale are deliberately not added, that is the TMS's job.
  */
 export function clean(config: Resolved): CleanResult[] {
   return config.buckets.flatMap((bucket) => {

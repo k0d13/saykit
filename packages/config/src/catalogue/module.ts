@@ -5,7 +5,8 @@ import { compileMessage } from '#/messages/compile.js';
 /**
  * The declaration beside the generated module.
  *
- * It never changes, so it can be committed while the module is not: `tsc` passes on a fresh clone.
+ * It never changes, so it can be committed while the module is not and `tsc` passes on a fresh
+ * clone.
  */
 export const DECLARATION = `
 import type { Message } from 'saykit';
@@ -31,13 +32,10 @@ export function modulePath(bucket: Bucket, locale: string) {
   return path;
 }
 
-/**
- * A value as JS source.
- *
- * A `__proto__` key in an object literal sets the prototype, so it is written as a computed key.
- */
-const toSource = (value: unknown) =>
-  JSON.stringify(value).replace(/([{,])"__proto__":/g, '$1["__proto__"]:');
+/** A value as JS source. A `__proto__` key is written computed, or it would set the prototype. */
+function toSource(value: unknown) {
+  return JSON.stringify(value).replace(/([{,])"__proto__":/g, '$1["__proto__"]:');
+}
 
 /**
  * Build the source of a locale's generated module from its assembled record.
@@ -49,8 +47,7 @@ export function generateModule(record: Record<string, string>) {
     // ponytail: becomes a `compiler` slot on the bucket config once a second message format exists
     const message = compileMessage(icu);
 
-    // Split on every JS line terminator: a U+2028 would otherwise end the comment and run the rest
-    // as code
+    // Split on every JS line terminator, or a U+2028 would end the comment and run the rest as code
     const comment = icu
       .split(/\r\n|[\n\r\u{2028}\u{2029}]/u)
       .map((line) => `  // ${line}`)

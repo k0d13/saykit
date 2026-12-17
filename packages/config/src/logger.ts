@@ -44,6 +44,10 @@ const storage = new AsyncLocalStorage<Logger>({
 });
 
 /** Run `fn` with `logger` as the one every operation inside it reports to. */
-export const withLogger = <T>(logger: Logger, fn: () => T) => storage.run(logger, fn);
+export function withLogger<T>(logger: Logger, fn: () => T) {
+  return storage.run(logger, fn);
+}
 
-export const logger = () => storage.getStore()!;
+export function logger() {
+  return storage.getStore()!;
+}

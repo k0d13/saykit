@@ -8,9 +8,8 @@ import { prepareCatalogues } from './prepare.js';
  * module.exports = withSayKit(getDefaultConfig(__dirname));
  * ```
  *
- * Under `expo start` the catalogues are also watched. The generated modules are real files, so
- * Metro invalidates a locale when a catalogue it falls back to changes. The config is returned
- * untouched, so this composes with any other wrapper.
+ * Under `expo start` the catalogues are also watched, so Metro invalidates a locale when its
+ * fallback changes. The config is returned untouched, so this composes with other wrappers.
  */
 export function withSayKit<T extends object>(metroConfig: T): T {
   prepareCatalogues();

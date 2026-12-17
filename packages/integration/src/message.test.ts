@@ -204,7 +204,7 @@ describe('a view over compiled messages', () => {
   it('keeps its messages as the data they were given as', () => {
     const say = createView('en', { greeting: 'Hello' });
     expect(say.messages.greeting).toBe('Hello');
-    // Serialisable, which is the whole point of compiling to data
+    // Compiled messages must survive a server/client boundary
     expect(JSON.parse(JSON.stringify(say.messages))).toEqual({ greeting: 'Hello' });
   });
 });

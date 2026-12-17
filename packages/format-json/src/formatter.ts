@@ -4,27 +4,23 @@ type Dialect = 'arb' | 'webextension';
 
 interface FormatterOptions {
   /**
-   * The JSON dialect to write. A dialect other than the default plain
-   * `{ key: value }` map carries message metadata (comments, context, source
-   * references) using a richer, but still standard, layout.
+   * The JSON dialect to write. Omit for a plain flat `{ key: value }` map, which carries no
+   * metadata.
    *
    * - `'arb'`: Application Resource Bundle (Flutter/Dart `intl`). Strings stay
    *   flat and each key's metadata lives in a sibling `@key` object.
    * - `'webextension'`: the Chrome/WebExtension `messages.json` shape, where
    *   each key maps to a `{ message, description }` object.
    *
-   * Both carry translator comments in their native `description` field. Context
-   * and source references have no standard slot, so they round-trip through
-   * `x-saykit-context` / `x-saykit-references` extension fields that other
-   * tooling safely ignores. Omit for a plain flat catalogue, which carries no
-   * metadata.
+   * Both carry translator comments in `description`. Context and source references
+   * round-trip through `x-saykit-context` / `x-saykit-references` extension fields,
+   * which other tooling safely ignores.
    */
   dialect?: Dialect;
 
   /**
-   * Include source references in the generated catalogue. Only the metadata
-   * carrying dialects have anywhere to put them, so this has no effect on the
-   * plain layout.
+   * Include source references in the generated catalogue. No effect on the plain
+   * layout, which has nowhere to put them.
    * @default true
    */
   includeReferences?: boolean;

@@ -1,10 +1,13 @@
-import { dateTimeFormat, numberFormat, pluralRules, toDate, toNumeric } from './runtime.js';
+import {
+  dateTimeFormat,
+  likelyScript,
+  numberFormat,
+  pluralRules,
+  toDate,
+  toNumeric,
+} from './runtime.js';
 
-/**
- * What each node in a compiled message is, by the number it starts with.
- *
- * The numbers are the format, so a kind is only ever appended, never renumbered or reused.
- */
+/** The number each compiled node starts with. Part of the format, so only ever append. */
 export const Kind = {
   Value: 0,
   Number: 1,
@@ -60,7 +63,6 @@ export namespace Message {
 
 type Formatter = (values: Message.Values) => unknown;
 
-/** What every node in one message is built against. */
 interface Context {
   locale: string;
   /** The locale's direction, or `undefined` when values are not isolated. */
@@ -78,14 +80,20 @@ const PDI = String.fromCharCode(0x2069);
 // Scripts written right to left, from CLDR's script metadata
 const RTL = new Set(['Adlm', 'Arab', 'Hebr', 'Mand', 'Nkoo', 'Rohg', 'Syrc', 'Thaa']);
 
-function localeDir(locale: string): 'ltr' | 'rtl' | 'auto' {
-  try {
-    const script = new Intl.Locale(locale).maximize().script;
-    if (script) return RTL.has(script) ? 'rtl' : 'ltr';
-  } catch {
-    // An unknown locale has no direction to go on
+type Direction = 'ltr' | 'rtl' | 'auto';
+
+// Cached because `maximize` is slow and an inline message is compiled on every call
+const directions = new Map<string, Direction>();
+
+function localeDir(locale: string) {
+  let dir = directions.get(locale);
+  if (!dir) {
+    const script = likelyScript(locale);
+    if (!script) dir = 'auto';
+    else dir = RTL.has(script) ? 'rtl' : 'ltr';
+    directions.set(locale, dir);
   }
-  return 'auto';
+  return dir;
 }
 
 /**
@@ -101,22 +109,13 @@ function isolate(ctx: Context, written: string, localised: boolean) {
   return (ctx.dir === 'rtl' ? RLI : FSI) + written + PDI;
 }
 
-/**
- * Report a value a message could not format, which is then written as given.
- *
- * A message never throws over a value, so one bad date cannot take down the page.
- */
-function unformattable(kind: string, value: unknown, error?: unknown) {
-  console.warn(`saykit: cannot format ${String(value)} as a ${kind}`, ...(error ? [error] : []));
+/** A value that cannot be formatted is written as given: a message never throws over one. */
+function unformattable(kind: string, value: unknown) {
+  console.warn(`saykit: cannot format ${String(value)} as a ${kind}`);
   return String(value);
 }
 
-/**
- * Build an `Intl` object once, when the message is built.
- *
- * It can fail on options this engine rejects, such as an unknown currency; the message then writes
- * values as given.
- */
+/** Building can fail on options this engine rejects, such as an unknown currency. */
 function prepare<T>(kind: string, make: () => T): T | undefined {
   try {
     return make();
@@ -126,11 +125,9 @@ function prepare<T>(kind: string, make: () => T): T | undefined {
   }
 }
 
-/** The closure that formats a number, as a placeholder or as a `#`. */
 function formatNumber(
   ctx: Context,
   value: Formatter,
-  out: boolean,
   options?: Intl.NumberFormatOptions,
   scale?: number,
 ): Formatter {
@@ -151,32 +148,24 @@ function formatNumber(
           ? number * BigInt(scale)
           : Number(number) * scale;
 
-    return out ? isolate(ctx, format.format(scaled), true) : format.format(scaled);
+    return isolate(ctx, format.format(scaled), true);
   };
 }
 
 /** A plural's or a select's cases, built, with `other` split out as the fallback. */
-function arms(cases: Message.Cases, ctx: Context, out: boolean) {
+function arms(cases: Message.Cases, ctx: Context) {
   const built = new Map<string, Formatter>();
-  for (const [key, node] of Object.entries(cases)) built.set(key, build(node, ctx, out));
+  for (const [key, node] of Object.entries(cases)) built.set(key, build(node, ctx));
   const other = built.get('other');
   return { built, other };
 }
 
-/**
- * Build the closure one node evaluates to.
- *
- * The walk runs once per message and builds `Intl` objects and cases up front, leaving only
- * value-dependent work for call time.
- *
- * `out` is set where a node's result is written into the message, the only place a value is
- * isolated.
- */
-function build(node: Message, ctx: Context, out: boolean): Formatter {
+/** Walk a node once, building `Intl` objects and cases up front and leaving values for call time. */
+function build(node: Message, ctx: Context): Formatter {
   if (typeof node === 'string') return () => node;
 
   if (typeof node[0] !== 'number') {
-    const parts = (node as Message[]).map((part) => build(part, ctx, out));
+    const parts = (node as Message[]).map((part) => build(part, ctx));
     return (values) => {
       let written = '';
       for (const part of parts) written += part(values) ?? '';
@@ -185,15 +174,13 @@ function build(node: Message, ctx: Context, out: boolean): Formatter {
   }
 
   // Every operand is a descriptor key, read as is
-  const read =
-    (key: string): Formatter =>
-    (values) =>
-      values[key];
+  function read(key: string): Formatter {
+    return (values) => values[key];
+  }
 
   switch (node[0]) {
     case Kind.Value: {
       const key = node[1];
-      if (!out) return read(key);
       // Always written as text, so turning isolation off only removes the marks
       return (values) => {
         const value = values[key];
@@ -202,7 +189,7 @@ function build(node: Message, ctx: Context, out: boolean): Formatter {
     }
 
     case Kind.Number:
-      return formatNumber(ctx, read(node[1]), out, node[2], node[3]);
+      return formatNumber(ctx, read(node[1]), node[2], node[3]);
 
     case Kind.DateTime: {
       const value = read(node[1]);
@@ -212,7 +199,7 @@ function build(node: Message, ctx: Context, out: boolean): Formatter {
         if (raw === undefined) return undefined;
         const date = toDate(raw);
         if (!date || !format) return unformattable('date', raw);
-        return out ? isolate(ctx, format.format(date), true) : format.format(date);
+        return isolate(ctx, format.format(date), true);
       };
     }
 
@@ -222,19 +209,17 @@ function build(node: Message, ctx: Context, out: boolean): Formatter {
       const offset = node[3] ?? 0;
       const rules = pluralRules(ctx.locale, node[0] === Kind.Ordinal ? 'ordinal' : 'cardinal');
 
-      const shift = (number: number | bigint) =>
-        offset === 0
-          ? number
-          : typeof number === 'bigint'
-            ? number - BigInt(offset)
-            : number - offset;
+      function shift(number: number | bigint) {
+        if (offset === 0) return number;
+        return typeof number === 'bigint' ? number - BigInt(offset) : number - offset;
+      }
 
       // A `#` in any case writes this plural's number, less its offset
       const hash: Formatter = (values) => {
         const number = toNumeric(value(values));
         return number === undefined ? undefined : shift(number);
       };
-      const { built, other } = arms(node[2], { ...ctx, hash }, out);
+      const { built, other } = arms(node[2], { ...ctx, hash });
 
       return (values) => {
         const number = toNumeric(value(values));
@@ -251,7 +236,7 @@ function build(node: Message, ctx: Context, out: boolean): Formatter {
 
     case Kind.Select: {
       const value = read(node[1]);
-      const { built, other } = arms(node[2], ctx, out);
+      const { built, other } = arms(node[2], ctx);
       return (values) => {
         const raw = value(values);
         const arm = raw === undefined ? undefined : built.get(String(raw));
@@ -262,7 +247,7 @@ function build(node: Message, ctx: Context, out: boolean): Formatter {
     default: {
       // Only a plural makes a `#` a node, so one outside it is text
       if (!ctx.hash) return () => '#';
-      return formatNumber(ctx, ctx.hash, out);
+      return formatNumber(ctx, ctx.hash);
     }
   }
 }
@@ -282,10 +267,9 @@ export function compileMessage(
   locale: string,
   options: { bidiIsolation?: 'default' | 'none' } = {},
 ): (values: Message.Values) => string {
-  // A message with no placeholders is already its own answer
   if (typeof message === 'string') return () => message;
 
   const dir = options.bidiIsolation === 'none' ? undefined : localeDir(locale);
-  const formatter = build(message, { locale, dir, hash: undefined }, true);
+  const formatter = build(message, { locale, dir, hash: undefined });
   return (values) => String(formatter(values) ?? '');
 }

@@ -6,19 +6,15 @@ import {
 } from '@messageformat/number-skeleton';
 
 /**
- * Argument styles: which ones a macro may author, and the `Intl` options each resolves to.
- *
- * Validation and compilation share these functions, so a style the transform accepts is one the
- * compiler honours.
+ * Argument styles a macro may author, and the `Intl` options each resolves to. Validation and
+ * compilation share these functions, so the transform and compiler agree.
  */
 
 /**
- * The ICU argument types a macro can author, and the named styles each accepts.
+ * The ICU argument types a macro can author, and their named styles.
  *
- * `currency` is absent from `number` because MF1 has nowhere to write the code; use
- * `::currency/EUR`.
- * `duration`, `spellout`, RBNF `ordinal` and `choice` are absent too, and compile to the bare
- * value.
+ * Use `::currency/EUR` for currency, as MF1 has nowhere to write the code.
+ * `duration`, `spellout`, RBNF `ordinal` and `choice` are absent and compile to the bare value.
  */
 export const ARGUMENT_STYLES = {
   number: ['integer', 'percent'],
@@ -44,10 +40,8 @@ export class StyleError extends Error {}
 const SKELETON = '::';
 
 /**
- * A literal `NumberFormat` pattern, e.g. `#,##0.00`.
- *
- * It needs a `#` or `0`, or a typo like `currency` would pass as a pattern. Braces would close the
- * argument early.
+ * A literal `NumberFormat` pattern, e.g. `#,##0.00`. Requires `#` or `0` so a typo like `currency`
+ * cannot pass; braces would close the argument early.
  */
 const LITERAL_STYLE_PATTERN = /^[^{}\r\n]*[#0][^{}\r\n]*$/;
 
@@ -95,12 +89,13 @@ export function dateTimeStyle(kind: 'date' | 'time', style: string): Intl.DateTi
 /**
  * Turn a `number` argument style into `Intl.NumberFormat` options.
  *
- * Accepts MF1's named styles, a `::`-prefixed skeleton, or a literal pattern such as `#,##0.00`.
- * Named styles are expanded here because the pattern parser would read `percent` as literal text.
+ * Accepts MF1's named styles, a `::` skeleton, or a literal pattern such as `#,##0.00`. Named
+ * styles
+ * are expanded here, as the pattern parser would read `percent` as literal text.
  *
- * `scale` comes back beside the bag, since `Intl` has no option for it.
+ * `scale` is returned with the options, though `Intl` has no option for it.
  *
- * @throws {StyleError} If the style is not valid, or asks for something `Intl` cannot express
+ * @throws {StyleError} If the style is invalid, or asks for something `Intl` cannot express
  */
 export function numberStyle(style: string): NumberOptions {
   if (style === '') return {};
@@ -130,12 +125,8 @@ export function numberStyle(style: string): NumberOptions {
 }
 
 /**
- * Reject an argument style the compiler cannot honour, while it is still attached to a file and
- * line.
- *
- * The compiler falls back to the default format, so an unchecked typo like `{d, date, meduim}` only
- * misformats in production.
- * Skeletons and patterns are checked by resolving them as the compiler will.
+ * Reject a style the compiler cannot honour while it still has a file and line: the compiler
+ * silently falls back to the default, so a typo like `meduim` would only misformat in production.
  */
 export function validateArgumentStyle(type: ArgumentType, style: string) {
   const named: readonly string[] = ARGUMENT_STYLES[type];

@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { assembleRecord, readText, writeFileIfChanged } from './catalogue/index.js';
+import { assembleRecord, readCatalogue, writeFileIfChanged } from './catalogue/index.js';
 import { DECLARATION, generateModule, modulePath } from './catalogue/module.js';
 import { type Bucket, type Resolved, toId } from './config/resolve.js';
+import type { Message } from './config/schema.js';
 import { logger } from './logger.js';
 
 export interface CompiledModule {
@@ -19,12 +20,17 @@ export interface CompiledModule {
 /**
  * Compile one locale's catalogue, and its fallbacks, into a module on disk.
  *
- * The fallback chain is merged here, so the app still imports one module per locale. Synchronous,
- * so a bundler config can compile while it is evaluated, before the bundler asks for the module.
+ * Synchronous, so a bundler config can compile while it is being evaluated.
  */
-function compileLocale(config: Resolved, bucket: Bucket, locale: string): CompiledModule {
-  const sources = config.fallbackChain(locale).map((l) => bucket.cataloguePath(l));
-  const record = assembleRecord(bucket, sources.map(readText));
+function compileLocale(
+  config: Resolved,
+  bucket: Bucket,
+  locale: string,
+  read: (locale: string) => Message[],
+): CompiledModule {
+  const chain = config.fallbackChain(locale);
+  const sources = chain.map((l) => bucket.cataloguePath(l));
+  const record = assembleRecord(chain.map(read));
   const path = modulePath(bucket, locale);
 
   mkdirSync(dirname(path), { recursive: true });
@@ -38,11 +44,24 @@ function compileLocale(config: Resolved, bucket: Bucket, locale: string): Compil
 }
 
 /** Every locale of a bucket, since each one merges its fallbacks and so all are redone. */
-export const compileBucket = (config: Resolved, bucket: Bucket) =>
-  config.locales.map((locale) => compileLocale(config, bucket, locale));
+export function compileBucket(config: Resolved, bucket: Bucket) {
+  // Fallback chains overlap, so each catalogue is parsed once
+  const parsed = new Map<string, Message[]>();
+  function read(locale: string) {
+    let messages = parsed.get(locale);
+    if (!messages) parsed.set(locale, (messages = readCatalogue(bucket, locale)));
+    return messages;
+  }
 
-export const compile = (config: Resolved) =>
-  config.buckets.flatMap((bucket) => compileBucket(config, bucket));
+  return config.locales.map((locale) => compileLocale(config, bucket, locale, read));
+}
 
-export const fileChanged = (config: Resolved, path: string) =>
-  config.buckets.filter((b) => b.isCatalogue(path)).flatMap((b) => compileBucket(config, b));
+export function compile(config: Resolved) {
+  return config.buckets.flatMap((bucket) => compileBucket(config, bucket));
+}
+
+export function fileChanged(config: Resolved, path: string) {
+  return config.buckets
+    .filter((bucket) => bucket.isCatalogue(path))
+    .flatMap((bucket) => compileBucket(config, bucket));
+}

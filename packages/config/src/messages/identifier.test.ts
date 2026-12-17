@@ -277,8 +277,7 @@ describe('getBranchCase', () => {
     expect(getBranchCase('select', 'other')).toBe('other');
   });
 
-  // Everything JavaScript is willing to call a number is not one, and coercing
-  // these would hand back a case that selects zero
+  // Not everything JavaScript coerces to a number is one; these would select zero
   it.each(['', ' ', '+0', '1e3'])('leaves %o a key rather than an exact value', (key) => {
     expect(getBranchCase('plural', key)).toBe(key);
   });
@@ -337,9 +336,8 @@ describe('validateBranchIdentifier', () => {
     expect(() => validateBranchIdentifier('select', '42')).not.toThrow();
   });
 
-  // A key spelled `=0` by hand reaches ICU untouched under `select`, where it
-  // fails to parse. `getBranchCase` cannot normalise it away, since `=0` and
-  // `0` are two different keys to a format that matches literal strings
+  // A hand-written `=0` under `select` fails to parse, and `getBranchCase` cannot normalise it,
+  // since `=0` and `0` are different literal-string keys
   it('rejects exact-value syntax on a select', () => {
     expect(() => validateBranchIdentifier('select', '=0')).toThrow(
       "Invalid select branch key '=0', an exact value is only meaningful to 'plural' and 'ordinal', write it as '0'",

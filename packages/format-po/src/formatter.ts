@@ -24,10 +24,13 @@ interface FormatterOptions {
 }
 
 // Entries with an explicit id are distinct even when their text and context match
-const entryKey = (id: string | undefined, context: string | undefined, message: string) =>
-  id ? JSON.stringify(['id', id]) : JSON.stringify(['text', context ?? '', message]);
-const readId = (item: { extractedComments: string[] }) =>
-  item.extractedComments.find((c) => c.startsWith('id:'))?.slice(3);
+function entryKey(id: string | undefined, context: string | undefined, message: string) {
+  return id ? JSON.stringify(['id', id]) : JSON.stringify(['text', context ?? '', message]);
+}
+
+function readId(item: { extractedComments: string[] }) {
+  return item.extractedComments.find((c) => c.startsWith('id:'))?.slice(3);
+}
 
 function createPoFormatter(options: FormatterOptions = {}): Formatter {
   return {
@@ -72,7 +75,7 @@ function createPoFormatter(options: FormatterOptions = {}): Formatter {
       po.headers['Language'] ||= locale;
       po.headers['X-Generator'] ||= 'saykit';
 
-      for (const message of messages.sort((a, b) => a.message.localeCompare(b.message))) {
+      for (const message of [...messages].sort((a, b) => a.message.localeCompare(b.message))) {
         const item = new PO.Item();
 
         item.msgid = message.message;

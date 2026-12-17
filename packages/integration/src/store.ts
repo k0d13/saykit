@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue.js';
+import { seal } from './inspect.js';
 import type { View } from './view.js';
 
 export namespace Store {
@@ -89,53 +90,34 @@ export function createStore<Locale extends string>(
   catalogue: Catalogue<Locale>,
   locale: Locale = catalogue.locales[0],
 ): Store<Locale> {
-  // Read now rather than on first access, so a store built over a locale
-  // nobody has loaded says so next to the call that named it
+  // Read now, so a store over an unloaded locale throws next to the call that named it
   let current = catalogue.locale(locale);
 
   const listeners = new Set<Store.Listener<Locale>>();
 
-  /**
-   * Which switch is the live one, so a slow locale resolving after a later
-   * switch has landed is dropped rather than applied on top.
-   */
+  // Bumped per switch, so a slow load resolving after a later switch is dropped
   let generation = 0;
 
-  /**
-   * The locale the last switch asked for. Compared against rather than the
-   * current locale, so switching back mid-load cancels the load in flight
-   * rather than being a no-op that load then overwrites.
-   */
+  // Compared against instead of the current locale, so switching back mid-load cancels the load
   let intended = current.locale;
 
-  /**
-   * The switch to {@link intended} while it is still in flight, so a second
-   * caller asking for that locale gets the same promise and can await it.
-   */
+  // The switch to `intended` while in flight, shared with a second caller
   let pending: Promise<void> | undefined;
 
-  /**
-   * Clear the in-flight switch once it settles, unless a later switch has
-   * already replaced it.
-   */
   function settle(at: number) {
     if (at === generation) pending = undefined;
   }
 
   function swap(view: View<Locale>, at: number) {
     if (at !== generation) return;
-    // A switch back mid-load lands on the view that is already current, and a
-    // subscriber is told what changed, so there is nothing to say
+    // A switch back mid-load lands on the current view, so nothing changed
     if (view === current) return;
 
     current = view;
     for (const listener of listeners) listener(current);
   }
 
-  /**
-   * Put the intent back where the view is, so a locale whose load threw can be
-   * asked for again rather than remembered as reached.
-   */
+  // Forget the intent, so a locale whose load threw can be asked for again
   function undo(at: number) {
     if (at === generation) intended = current.locale;
   }
@@ -152,9 +134,7 @@ export function createStore<Locale extends string>(
       intended = target;
 
       try {
-        // A locale whose messages are already here comes back from `load`
-        // without going near its thunk, which is what keeps a switch between
-        // loaded locales synchronous
+        // Loaded locales switch synchronously
         const loading = catalogue.load(target);
 
         if (loading instanceof Promise)
@@ -187,17 +167,5 @@ export function createStore<Locale extends string>(
     },
   };
 
-  // Frozen like a catalogue and a view: what it holds changes, which methods
-  // it has does not
-  return Object.freeze(
-    Object.defineProperties(store, {
-      [Symbol.for('nodejs.util.inspect.custom')]: {
-        value: (
-          _depth: number,
-          context: import('node:util').InspectContext,
-          inspect: typeof import('node:util').inspect,
-        ) => `Store<${inspect(current.locale, context)}> {}`,
-      },
-    }),
-  );
+  return seal(store, 'Store', () => current.locale);
 }

@@ -101,9 +101,8 @@ describe('SayProvider / useSay', () => {
   });
 
   it('follows a store whose subscribe reads its receiver', async () => {
-    // A `Store` is an interface, so an application may hand over a class
-    // instance rather than the object saykit builds. `subscribe` is called on
-    // the store, so one that reads `this` still works
+    // A `Store` may be a class instance, so `subscribe` must be called on the store for `this` to
+    // work
     class ClassStore {
       #view = catalogue().locale('en');
       #listeners = new Set<(view: View) => void>();

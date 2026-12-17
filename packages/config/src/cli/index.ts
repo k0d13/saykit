@@ -19,10 +19,10 @@ function run(options: { verbose: boolean; quiet: boolean }, fn: (config: SayKitC
   });
 }
 
-const label = (m: Message) =>
-  (m.id ?? JSON.stringify(m.message)) + (m.context ? ` (context: ${m.context})` : '');
+function label(m: Message) {
+  return (m.id ?? JSON.stringify(m.message)) + (m.context ? ` (context: ${m.context})` : '');
+}
 
-/** Print each out-of-date catalogue with the messages that make it so. */
 function report(config: SayKitConfig, results: CheckResult[]) {
   for (const r of results) {
     const file = toId(config.root, r.path);

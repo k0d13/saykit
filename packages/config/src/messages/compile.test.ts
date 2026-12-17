@@ -3,16 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { compileMessage } from './compile.js';
 
 /**
- * The compiled message is checked two ways: a snapshot, so a change to what is
- * emitted is visible in review, and a call, so a snapshot cannot be right about
- * a tree that is wrong about output.
- *
- * The call goes through the real runtime rather than a mirror of it, since what
- * matters is that the pair agree: this package decides the shape, and `saykit`
- * is the only thing that reads it.
- *
- * Every style the extractor accepts is exercised here. A style is authored once
- * and read by everyone, so this is the table that says what an author gets.
+ * Each compiled message is snapshotted, so changes show in review, and called through the real
+ * `saykit` runtime, the only reader of the shape. Every style the extractor accepts is covered.
  */
 function format(icu: string, values: Record<string, unknown> = {}, locale = 'en-US') {
   return bind(compileMessage(icu), locale, { bidiIsolation: 'none' })(values);
@@ -51,8 +43,8 @@ describe('compileMessage', () => {
   });
 
   it('keeps literal text literal, with nothing to escape it for', () => {
-    // `'{'` is ICU's way of writing a brace that opens nothing. Text is data
-    // here rather than source, so none of this is escaped on the way through
+    // `'{'` is ICU for a literal brace. Text is data here, so none of it is escaped on the way
+    // through
     const icu = "A `backtick`, a $'{'hole} and a \\ slash";
     expect(compileMessage(icu)).toBe('A `backtick`, a ${hole} and a \\ slash');
     expect(format(icu)).toBe('A `backtick`, a ${hole} and a \\ slash');
@@ -120,10 +112,8 @@ describe('choices', () => {
   });
 
   /**
-   * ICU tests an exact value against the *original* number, before the offset
-   * is applied; the offset only reaches the CLDR category and `#`. So in the
-   * "you and N others" idiom, where the selector counts everyone including you,
-   * the branch meaning "nobody else" is `=1`, not `=0`.
+   * ICU tests exact values against the original number; the offset only affects the CLDR category
+   * and `#`. So in "you and N others", "nobody else" is `=1`, not `=0`.
    */
   it('matches an exact branch before applying the offset', () => {
     const correct = '{n, plural, offset:1 =1 {nobody else} other {you and # others}}';
@@ -218,8 +208,7 @@ describe('numbers', () => {
     expect(format(icu, values)).toBe(expected);
   });
 
-  // MF1 has nowhere to write a currency code, so `{n, number, currency}` cannot
-  // name one and falls back to a plain number. A skeleton carries the code
+  // MF1 has nowhere to write a currency code, so only a skeleton can name one
   it('formats a currency, which only a skeleton can ask for', () => {
     expect(format('{n, number, ::currency/EUR}', { _n: 1234.5 })).toBe('€1,234.50');
     expect(format('{n, number, currency}', { _n: 1234.5 })).toBe('1,234.5');
@@ -282,9 +271,8 @@ describe('dates and times', () => {
 });
 
 describe('other argument types', () => {
-  // An argument type with no formatter still writes its value, rather than
-  // taking the rest of the message down with it. No macro authors either of
-  // these, so they only ever arrive from a catalogue written by hand
+  // An argument type with no formatter still writes its value. No macro authors these,
+  // so they only arrive from hand-written catalogues
   it('falls back to the plain value for an unknown argument type', () => {
     expect(JSON.stringify(compileMessage('{n, spellout}'))).toMatchInlineSnapshot(`"[0,"_n"]"`);
     expect(format('{n, spellout}', { _n: 42 })).toBe('42');
