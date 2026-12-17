@@ -1,6 +1,6 @@
 {
   "name": "@saykit/format-json",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "description": "JSON file formatter for saykit",
   "keywords": [
     "formatter",

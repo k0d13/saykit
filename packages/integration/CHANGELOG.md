@@ -1,5 +1,12 @@
 # saykit
 
+## 0.13.3
+
+### Patch Changes
+
+- ee00fa6: Shrink the runtime, and format inline messages several times faster
+- 86bdf4a: Restore `scope.use` correctly when restores run out of order
+
 ## 0.13.2
 
 No changes in this release.
