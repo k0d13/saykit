@@ -15,10 +15,10 @@
     "saykit": "workspace:^"
   },
   "devDependencies": {
-    "@babel/cli": "^7.29.7",
-    "@babel/core": "^7.29.7",
-    "@babel/preset-env": "^7.29.7",
-    "@babel/preset-typescript": "^7.29.7",
+    "@babel/cli": "^7.29.20",
+    "@babel/core": "^7.29.20",
+    "@babel/preset-env": "^7.29.20",
+    "@babel/preset-typescript": "^7.29.17",
     "@saykit/config": "workspace:^",
     "@saykit/format-po": "workspace:^",
     "@saykit/transform-js": "workspace:^",

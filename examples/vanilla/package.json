@@ -21,6 +21,6 @@
     "@saykit/transform-js": "workspace:^",
     "typescript": "^7.0.2",
     "unplugin-saykit": "workspace:^",
-    "vite": "^8.3.5"
+    "vite": "^8.4.4"
   }
 }

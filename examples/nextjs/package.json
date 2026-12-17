@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@saykit/react": "workspace:^",
-    "next": "^16.4.3",
+    "next": "^16.5.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "saykit": "workspace:^",
@@ -25,8 +25,8 @@
     "@saykit/format-po": "workspace:^",
     "@saykit/transform-js": "workspace:^",
     "@saykit/transform-jsx": "workspace:^",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "babel-plugin-saykit": "workspace:^"
   }

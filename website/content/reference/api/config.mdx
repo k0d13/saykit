@@ -7,7 +7,14 @@ description: API reference for the configuration package and CLI building blocks
 
 ```ts
 import { defineConfig, loadConfig, messageKey } from '@saykit/config';
-import type { ConfigInput, SayKitConfig, Bucket, Formatter, Transformer, Message } from '@saykit/config';
+import type {
+  ConfigInput,
+  SayKitConfig,
+  Bucket,
+  Formatter,
+  Transformer,
+  Message,
+} from '@saykit/config';
 ```
 
 Most application code only uses `defineConfig` and the types. `loadConfig` and `messageKey` are for plugin, formatter and transformer authors.

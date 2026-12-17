@@ -45,20 +45,19 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Setup toolchain
-        uses: ./.github/actions/toolchain
+        uses: $/.github/actions/toolchain
 
       # Only maintains the version PR. Publishing is done below so that a
       # release produces one tag and one GitHub release for the whole
       # workspace, rather than one of each per package.
       - name: Process changesets
         id: changesets
-        # Pinned by digest. A major tag upstream is a branch rather than a tag, so it
-        # moves on every commit — and this is the step that publishes to npm
-        # under the workspace's OIDC identity.
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        # Locked to a commit in actions.lock like every other action, which matters
+        # most here: this step runs with the workspace's npm OIDC identity.
+        uses: changesets/action@v2.2.0
         with:
           version-script: pnpm run release:version
           pr-title: 'Pending Releases'
@@ -117,10 +116,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Setup toolchain
-        uses: ./.github/actions/toolchain
+        uses: $/.github/actions/toolchain
 
       - name: Publish snapshot version
         run: |

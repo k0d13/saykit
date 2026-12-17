@@ -71,7 +71,7 @@ jobs:
       - name: Check reviewer permissions
         id: permission
         if: ${{ github.event_name == 'pull_request_review' }}
-        uses: actions-cool/check-user-permission@7b90a27f92f3961b368376107661682c441f6103 # v2.3.0
+        uses: actions-cool/check-user-permission@v2.3.0
         with:
           require: write
           username: ${{ github.event.review.user.login }}
@@ -102,15 +102,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Setup toolchain
-        uses: ./.github/actions/toolchain
+        uses: $/.github/actions/toolchain
 
       - name: Download dist artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: dist
           path: packages

@@ -18,9 +18,9 @@
     "@saykit/config": "workspace:^",
     "@saykit/format-json": "workspace:^",
     "@saykit/transform-js": "workspace:^",
-    "@types/chrome": "^0.3.7",
+    "@types/chrome": "^0.3.10",
     "typescript": "^7.0.2",
     "unplugin-saykit": "workspace:^",
-    "vite": "^8.3.5"
+    "vite": "^8.4.4"
   }
 }

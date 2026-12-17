@@ -6,7 +6,7 @@ runs:
   steps:
     # Node and pnpm come from mise.toml, so CI runs the same versions as local
     - name: Install the toolchain
-      uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+      uses: jdx/mise-action@v5.6.2
       with:
         cache: true
 
@@ -15,23 +15,40 @@ runs:
       run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
       shell: bash
 
-    - name: Cache the pnpm store
-      uses: actions/cache@v6
+    - name: Restore the pnpm store
+      id: pnpm-cache
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
-        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: pnpm-${{ runner.os }}-
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        # Falls back to the unpruned stores saved under the old key
+        restore-keys: |
+          pnpm-store-${{ runner.os }}-
+          pnpm-${{ runner.os }}-
 
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
       shell: bash
+
+    # Drop packages older lockfiles used, or the restored store only ever grows
+    - name: Prune the pnpm store
+      if: steps.pnpm-cache.outputs.cache-hit != 'true'
+      run: pnpm store prune
+      shell: bash
+
+    - name: Save the pnpm store
+      if: steps.pnpm-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
     # Turbo already declares `inputs` and `outputs` per task, so a warm cache
     # turns most of a run into replayed output. The key is per job so the four
     # that run in parallel never race to write the same entry, and the fallbacks
     # widen to any earlier cache, since a partial hit still beats a cold build.
     - name: Cache Turbo
-      uses: actions/cache@v6
+      uses: actions/cache@v6.1.0
       with:
         path: .turbo/cache
         key: ${{ runner.os }}-turbo-${{ github.job }}-${{ github.sha }}
