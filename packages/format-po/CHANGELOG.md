@@ -1,5 +1,12 @@
 # @saykit/format-po
 
+## 0.13.3
+
+### Patch Changes
+
+- 86bdf4a: Stop a translator comment starting `id:` replacing the message id in PO catalogues
+- 86bdf4a: Stop the PO formatter reordering the array it is given
+
 ## 0.13.2
 
 No changes in this release.

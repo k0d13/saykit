@@ -1,5 +1,13 @@
 # @saykit/config
 
+## 0.13.3
+
+### Patch Changes
+
+- 86bdf4a: Keep apostrophes next to braces intact through ICU escaping
+- 86bdf4a: Parse each catalogue once per bucket when compiling
+- ebbbe42: Update dependencies
+
 ## 0.13.2
 
 No changes in this release.

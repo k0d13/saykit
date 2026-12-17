@@ -1,5 +1,12 @@
 # @saykit/react
 
+## 0.13.3
+
+### Patch Changes
+
+- 86bdf4a: Stop `<Say>` hanging on a `<` that does not start a tag
+- 86bdf4a: Never create elements from values or translated text in `<Say>`, only from the elements written in the source. HTML typed into a translation now shows as text
+
 ## 0.13.2
 
 No changes in this release.

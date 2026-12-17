@@ -1,5 +1,23 @@
 # @saykit/transform-jsx
 
+## 0.13.3
+
+### Patch Changes
+
+- 86bdf4a: Number placeholders whose names ICU cannot read, such as `$count`, instead of writing them as literal text
+- 86bdf4a: Fail the build on an `offset` that is not a whole number literal
+- ebbbe42: Update dependencies
+- 86bdf4a: Skip parsing files that never mention `say`, and leave files without messages untouched
+- Updated dependencies [86bdf4a]
+- Updated dependencies [86bdf4a]
+- Updated dependencies [86bdf4a]
+- Updated dependencies [86bdf4a]
+- Updated dependencies [86bdf4a]
+- Updated dependencies [ebbbe42]
+- Updated dependencies [86bdf4a]
+  - @saykit/transform-js@0.13.3
+  - @saykit/config@0.13.3
+
 ## 0.13.2
 
 ### Patch Changes

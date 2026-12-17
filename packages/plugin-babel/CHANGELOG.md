@@ -1,5 +1,14 @@
 # babel-plugin-saykit
 
+## 0.13.3
+
+### Patch Changes
+
+- Updated dependencies [86bdf4a]
+- Updated dependencies [86bdf4a]
+- Updated dependencies [ebbbe42]
+  - @saykit/config@0.13.3
+
 ## 0.13.2
 
 ### Patch Changes

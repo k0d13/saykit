@@ -1,5 +1,12 @@
 # @saykit/carbon
 
+## 0.13.3
+
+### Patch Changes
+
+- 86bdf4a: Accept subclasses of `Modal` in `withSay`
+- 86bdf4a: Allow Carbon's `say` getters to be removed and defined again
+
 ## 0.13.2
 
 No changes in this release.
