@@ -27,3 +27,11 @@
   --pg-property: #79c0ff;
   --pg-tag: #7ee787;
 }
+
+/*
+ * fumadocs-ui 17.0.1 passes a function `className` to the plain `div` heading of a
+ * `collapsible: false` sidebar folder, so React drops it. Remove once fixed upstream.
+ */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[style*='padding-inline-start']:not([class]) {
+  @apply flex w-full flex-row items-center gap-2 rounded-lg p-2 text-fd-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0;
+}

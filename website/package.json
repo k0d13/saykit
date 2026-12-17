@@ -6,8 +6,7 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "types:check": "fumadocs-mdx && next typegen && tsc --noEmit",
-    "postinstall": "fumadocs-mdx"
+    "types:check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
@@ -19,10 +18,10 @@
     "@shikijs/themes": "4.6.1",
     "beautiful-mermaid": "^1.1.3",
     "codemirror": "^6.0.2",
-    "fumadocs-core": "16.17.9",
-    "fumadocs-mdx": "15.4.10",
-    "fumadocs-typescript": "^5.6.0",
-    "fumadocs-ui": "16.17.9",
+    "fumadocs-core": "17.0.1",
+    "fumadocs-mdx": "16.1.4",
+    "fumadocs-typescript": "^6.0.0",
+    "fumadocs-ui": "17.0.1",
     "lucide-react": "^1.93.0",
     "mermaid": "^13.0.0",
     "next": "16.5.2",
