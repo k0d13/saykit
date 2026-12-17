@@ -147,13 +147,18 @@ function createVariableStorage(): Scope.Storage {
  * @returns The scope
  */
 export function createScope(storage: Scope.Storage = createVariableStorage()): Scope {
-  // Boxed so that each `use` is told apart, even when given the same source
-  let established: { source: Scope.Source | undefined } | undefined;
+  interface Use {
+    source: Scope.Source | undefined;
+    previous: Use | undefined;
+    restored?: boolean;
+  }
+
+  let latest: Use | undefined;
 
   function peek(): View | undefined {
     const running = storage.getStore();
     if (running) return running;
-    const source = established?.source;
+    const source = latest?.source;
     // A view is callable and a store is not
     return !source || typeof source === 'function' ? source : source.say;
   }
@@ -195,12 +200,12 @@ export function createScope(storage: Scope.Storage = createVariableStorage()): S
     },
 
     use(source) {
-      const previous = established;
-      const mine = (established = { source });
+      const mine: Use = (latest = { source, previous: latest });
 
       return () => {
-        // A later `use`, or a second restore, must not be undone
-        if (established === mine) established = previous;
+        mine.restored = true;
+        // Restores may arrive in any order, so skip back past every one already restored
+        while (latest?.restored) latest = latest.previous;
       };
     },
   };

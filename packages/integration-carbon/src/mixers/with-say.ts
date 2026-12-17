@@ -90,7 +90,11 @@ export function createWithSay(catalogue: Catalogue): WithSay {
     let Derived: AbstractConstructor;
     if (Base.prototype instanceof BaseCommand)
       Derived = createSayCommand(catalogue, Base as typeof BaseCommand);
-    else if (Base.prototype instanceof BaseComponent || Base === Modal)
+    else if (
+      Base.prototype instanceof BaseComponent ||
+      Base === Modal ||
+      Base.prototype instanceof Modal
+    )
       Derived = createSayComponent(Base as typeof BaseComponent);
     else throw new Error('Invalid base class');
 

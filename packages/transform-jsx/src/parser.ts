@@ -133,11 +133,12 @@ function findPluralOffset(attributes: Attributes) {
   for (const attribute of attributes) {
     if (!t.isJSXAttribute(attribute)) continue;
     if (getAttributeNameAsString(attribute) !== 'offset') continue;
-    if (!t.isJSXExpressionContainer(attribute.value)) continue;
-    const { expression } = attribute.value;
-    if (!t.isNumericLiteral(expression)) continue;
-    if (!Number.isInteger(expression.value) || expression.value < 0) continue;
-    return expression.value;
+    const value = t.isJSXExpressionContainer(attribute.value)
+      ? attribute.value.expression
+      : undefined;
+    if (!t.isNumericLiteral(value) || !Number.isInteger(value.value) || value.value < 0)
+      throw new Error('Invalid offset, it must be a whole number literal');
+    return value.value;
   }
   return undefined;
 }

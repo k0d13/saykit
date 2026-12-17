@@ -21,6 +21,13 @@ describe('Say', () => {
     );
   });
 
+  it('hides the `<` of a value from the tag parser, but not of an element', () => {
+    const call = vi.fn(() => '');
+    globalThis.GET_SAY = () => ({ call });
+    (Say as (p: unknown) => ReactElement)({ id: 'greet', _name: '<0>x</0>' });
+    expect(call).toHaveBeenCalledWith({ id: 'greet', _name: '\u{E000}0>x\u{E000}/0>' });
+  });
+
   it('renders through the Renderer using the resolved message html', () => {
     const call = vi.fn(() => '<name/> world');
     globalThis.GET_SAY = () => ({ call });
@@ -44,13 +51,13 @@ describe('Say', () => {
     // Asserted exactly, so a leaked renderer prop fails
     expect(call).toHaveBeenCalledWith({ id: 'greet', _name: bold });
 
-    // A slot that maps to a valid element clones it; other slots pass the tag through
+    // A slot that maps to a valid element clones it; any other is left as text
     const resolved = props.components('name') as (p: object) => ReactElement;
     expect(typeof resolved).toBe('function');
     expect(isValidElement(resolved({}))).toBe(true);
-    expect(props.components('missing')).toBe('missing');
+    expect(props.components('missing')).toBeUndefined();
     // The message id is not a value, so nothing resolves for it as a tag
-    expect(props.components('id')).toBe('id');
+    expect(props.components('id')).toBeUndefined();
     // Called with no tag, it returns the (undefined) tag
     expect(props.components()).toBeUndefined();
   });

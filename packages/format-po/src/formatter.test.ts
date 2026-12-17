@@ -232,3 +232,13 @@ describe('createPoFormatter', () => {
     });
   });
 });
+
+describe('PO translator comments', () => {
+  it.each(['id: the customer number', '\\id: escaped already'])('round-trips %j', (comment) => {
+    const formatter = createPoFormatter();
+    const message = { message: 'Hello', translation: '', comments: [comment], references: [] };
+    const [parsed] = formatter.parse(formatter.stringify([message], { locale: 'en' }));
+    expect(parsed!.id).toBeUndefined();
+    expect(parsed!.comments).toEqual([comment]);
+  });
+});

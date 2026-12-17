@@ -8,6 +8,8 @@ import { kSay } from '#/constants.js';
  */
 export function defineSay<T>(prototype: object, localeOf: (target: T) => string | undefined) {
   Object.defineProperty(prototype, 'say', {
+    // So it can be removed, or defined again
+    configurable: true,
     get(this: T) {
       const catalogue = Reflect.get(globalThis, kSay) as Catalogue | undefined;
       if (!catalogue)

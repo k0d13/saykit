@@ -319,14 +319,16 @@ describe('parseCallExpression', () => {
     expect(choice.branches.map((b) => b.identifier)).toEqual(['offset', 'other']);
   });
 
-  // The offset is baked into the extracted message, so it has to be known at
-  // build time. Anything else stays a branch and fails branch validation
-  it.each(['offset: n', 'offset: 1.5', 'offset: -1'])('ignores a non-literal %s', (offset) => {
+  // The offset is baked into the extracted message, so it has to be known at build time
+  it.each(['offset: n', 'offset: 1.5', 'offset: -1'])('rejects a non-literal %s', (offset) => {
     expect(() =>
       parser.parseCallExpression(expr(`say.plural(count, { ${offset}, other: '#' })`)),
-    ).not.toThrow();
-    const result = parser.parseCallExpression(expr(`say.plural(count, { ${offset}, other: '#' })`));
-    expect((result!.children[0] as ChoiceMessage).offset).toBeUndefined();
+    ).toThrow('whole number literal');
+  });
+
+  it('names a `$` identifier by number, since ICU cannot read it', () => {
+    const result = parser.parseExpression(expr('say`${$count} items`'))!;
+    expect((result.children[1] as ArgumentMessage).identifier).toBe(AUTO_INCREMENT_IDENTIFIER);
   });
 
   it('parses a number call expression', () => {
@@ -418,12 +420,10 @@ describe('parseCallExpression', () => {
     expect(choice.branches[0]!.identifier).toBe('1');
   });
 
-  it('falls back to the auto-increment identifier for computed keys', () => {
-    const result = parser.parseCallExpression(
-      expr("say.plural(count, { [a.b]: 'x', other: 'many' })"),
-    );
-    const choice = result!.children[0] as ChoiceMessage;
-    expect(choice.branches[0]!.identifier).toBe(AUTO_INCREMENT_IDENTIFIER);
+  it.each(['[a.b]', '[key]'])('rejects the computed branch key %s', (key) => {
+    expect(() =>
+      parser.parseCallExpression(expr(`say.plural(count, { ${key}: 'x', other: 'many' })`)),
+    ).toThrow('computed key');
   });
 
   it('handles numeric identifiers as exact matches', () => {

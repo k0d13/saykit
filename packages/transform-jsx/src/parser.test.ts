@@ -204,12 +204,13 @@ describe('parseJSXOpeningElement', () => {
     expect(choice.branches.map((b) => b.identifier)).toEqual(['offset', 'other']);
   });
 
-  it.each(['offset="1"', 'offset={n}', 'offset={1.5}'])('ignores a non-literal %s', (offset) => {
+  it.each(['offset="1"', 'offset={n}', 'offset={1.5}'])('rejects a non-literal %s', (offset) => {
     const element = parseExpression(`<Say.plural _={count} ${offset} other="#" />`, {
       plugins: ['jsx', 'typescript'],
     }) as unknown as t.JSXElement;
-    const result = parser.parseJSXOpeningElement(element.openingElement);
-    expect((result!.children[0] as ChoiceMessage).offset).toBeUndefined();
+    expect(() => parser.parseJSXOpeningElement(element.openingElement)).toThrow(
+      'whole number literal',
+    );
   });
 
   it('parses Say.number', () => {

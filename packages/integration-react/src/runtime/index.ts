@@ -14,7 +14,7 @@ import type {
   NumeralOptions,
   SelectOptions,
 } from 'saykit';
-import { Renderer } from '#/components/renderer.js';
+import { hideTags, Renderer } from '#/components/renderer.js';
 import {
   type PropsWithJSXSafeKeys,
   type PropsWithSayChildren,
@@ -47,19 +47,22 @@ export function Say(props: {
   const say = GET_SAY();
   const { id, message, whitespace, ...rest } = props;
   const values = resolveValuePropKeys(rest);
+  const text = Object.fromEntries(
+    Object.entries(rest).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? hideTags(value) : value,
+    ]),
+  );
 
   return createElement(Renderer, {
     // Props stay underscore-prefixed, as compiled messages read them. `id` is last so a value named
     // `id` cannot displace it
-    html: say.call(message === undefined ? { ...rest, id: id! } : { ...rest, message }),
+    html: say.call(message === undefined ? { ...text, id: id! } : { ...text, message }),
     whitespace,
-    components(tag?: string) {
-      if (tag && tag in values && isValidElement(values[tag])) {
-        const element = values[tag]! as ReactElement;
-        return (props) => cloneElement(element, { ...(element.props as object), ...props });
-      } else {
-        return tag;
-      }
+    components(tag: string) {
+      const element = values[tag];
+      if (!isValidElement(element)) return undefined;
+      return (props) => cloneElement(element, { ...(element.props as object), ...props });
     },
   });
 }

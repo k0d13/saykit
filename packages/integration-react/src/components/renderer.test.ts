@@ -70,23 +70,22 @@ describe('Renderer element resolution', () => {
     expect(strings(tree)).toEqual(['Take a ', ' break']);
   });
 
-  it('falls back to a Fragment for slots missing from a components map', () => {
-    const tree = Renderer({ html: '<9>orphan</9>', components: { 0: 'span' } });
-    // Unknown slot 9 resolves to Fragment (Symbol), still wrapping its text
-    expect(typeof types(tree)[0]).toBe('symbol');
-    expect(strings(tree)).toEqual(['orphan']);
+  it('keeps a tag missing from a components map as text', () => {
+    const tree = Renderer({ html: '<script>alert(1)</script>', components: { 0: 'span' } });
+    expect(types(tree)).toEqual([]);
+    expect(strings(tree)).toEqual(['<script>alert(1)</script>']);
   });
 
-  it('resolves components from a function, using the tag fallback', () => {
-    const resolver = (tag?: string) => (tag === '0' ? 'strong' : undefined);
+  it('resolves components from a function, leaving unresolved tags as text', () => {
+    const resolver = (tag: string) => (tag === '0' ? 'strong' : undefined);
     const tree = Renderer({ html: '<0>bold</0> <1>x</1>', components: resolver });
-    // Slot 0 -> 'strong'; slot 1 -> resolver returns undefined -> tag '1'
-    expect(types(tree)).toEqual(['strong', '1']);
+    expect(types(tree)).toEqual(['strong']);
+    expect(strings(tree)).toEqual(['bold', ' <1>x</1>']);
   });
 
-  it('preserves the parsed numeric tag when a function resolver returns undefined', () => {
-    const tree = Renderer({ html: 'plain <0/>', components: () => undefined });
-    // Unresolved self-closing numeric slot keeps its parsed tag name '0'
-    expect(types(tree)[0]).toBe('0');
+  it.each(['a < b', 'a <', '</0>', '<0>never closed', '<<0'])('writes %j as text', (html) => {
+    const tree = Renderer({ html, components });
+    expect(types(tree)).toEqual([]);
+    expect(strings(tree).join('')).toBe(html);
   });
 });

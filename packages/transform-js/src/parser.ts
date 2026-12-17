@@ -12,6 +12,9 @@ import {
   type Message,
 } from '@saykit/config/messages';
 
+// What ICU can read as an argument name, so not `$count`
+const ICU_NAME_PATTERN = /^[^\p{Pattern_Syntax}\p{Pattern_White_Space}]+$/u;
+
 // A placeholder name is also used as a property name in the compiled call
 const PLACEHOLDER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -71,6 +74,9 @@ export function parseCallExpression(call: t.CallExpression): CompositeMessage | 
       // `offset` is a modifier on the selector, not a case to select
       if (offset !== undefined && getPropertyNameAsString(p.key) === 'offset') return c;
 
+      if (p.computed && !t.isStringLiteral(p.key) && !t.isNumericLiteral(p.key))
+        throw new Error(`Invalid ${kind} branch key, a computed key has no value at build time`);
+
       let message: Message | null = null;
       if (!message && t.isStringLiteral(p.value)) message = new LiteralMessage(p.value.value);
       // An untagged template spells out a branch: `one: \`${n} day\``, not expressible as a plain
@@ -121,9 +127,10 @@ function findPluralOffset(object: t.ObjectExpression) {
   for (const property of object.properties) {
     if (!t.isObjectProperty(property) || property.computed) continue;
     if (getPropertyNameAsString(property.key) !== 'offset') continue;
-    if (!t.isNumericLiteral(property.value)) continue;
-    if (!Number.isInteger(property.value.value) || property.value.value < 0) continue;
-    return property.value.value;
+    const { value } = property;
+    if (!t.isNumericLiteral(value) || !Number.isInteger(value.value) || value.value < 0)
+      throw new Error('Invalid offset, it must be a whole number literal');
+    return value.value;
   }
   return undefined;
 }
@@ -161,7 +168,7 @@ export function processExpression(
 }
 
 function getExpressionAsKey(node: t.Node) {
-  if (t.isIdentifier(node)) return node.name;
+  if (t.isIdentifier(node) && ICU_NAME_PATTERN.test(node.name)) return node.name;
   // Unreachable here, as JSX identifiers are rejected upstream; mirrors the JSX parser
   /* v8 ignore next */
   if (t.isJSXIdentifier(node)) return node.name;

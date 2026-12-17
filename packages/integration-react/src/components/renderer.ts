@@ -7,8 +7,17 @@ import {
 } from 'react';
 
 type ComponentsMap = Record<string | number, string | ComponentType<PropsWithChildren>>;
-type ComponentResolver = (tag?: string) => string | ComponentType<PropsWithChildren> | undefined;
+type ComponentResolver = (tag: string) => string | ComponentType<PropsWithChildren> | undefined;
 type ComponentsProp = ComponentsMap | ComponentResolver;
+
+const TAG = /<(\/?)(\w+)\s*(\/?)>/g;
+
+// Stands in for a `<` that came from a value, which is text and never a tag
+const HIDDEN = '\u{E000}';
+
+export function hideTags(value: string) {
+  return value.replaceAll('<', HIDDEN);
+}
 
 export function Renderer({
   html,
@@ -25,59 +34,56 @@ export function Renderer({
    */
   whitespace?: boolean;
 }) {
-  function getComponent(tag?: string) {
-    if (typeof components === 'function') {
-      const resolved = components(tag) ?? tag;
-      // `resolved` is only nullish if the resolver returns nothing for a missing tag, which is
-      // unreachable
-      /* v8 ignore next */
-      return resolved ?? Fragment;
-    }
-    return tag && tag in components ? components[tag]! : Fragment;
+  // A tag nothing was given for is left in the text, so it can never create an element
+  function getComponent(tag: string) {
+    if (typeof components === 'function') return components(tag);
+    return Object.hasOwn(components, tag) ? components[tag] : undefined;
   }
 
   let nodeKey = 0;
 
   function parseNode(input: string) {
-    const stack: { tag: string; children: ReactNode[] }[] = [];
+    const stack: {
+      tag: string;
+      raw: string;
+      component: NonNullable<ReturnType<typeof getComponent>>;
+      siblings: ReactNode[];
+    }[] = [];
     let current: ReactNode[] = [];
+    let end = 0;
 
-    let i = 0;
-    while (i < input.length) {
-      if (input[i] === '<') {
-        const isClosing = input[i + 1] === '/';
-        const tagContent = input.slice(i, input.indexOf('>', i) + 1);
-        const isSelfClosing = tagContent.endsWith('/>');
+    function pushText(text: string) {
+      if (text && (whitespace || text.trim() !== '')) current.push(text.replaceAll(HIDDEN, '<'));
+    }
 
-        const tagStart = i + (isClosing ? 2 : 1);
-        const tagEnd = input.indexOf('>', tagStart);
-        const tagName = input.slice(tagStart, tagEnd).replace('/', '').trim();
+    for (const match of input.matchAll(TAG)) {
+      const [raw, closing, tag, selfClosing] = match as unknown as [string, string, string, string];
+      const component = getComponent(tag);
+      if (component === undefined) continue;
+      if (closing && stack.at(-1)?.tag !== tag) continue;
 
-        i = tagEnd + 1;
+      pushText(input.slice(end, match.index));
+      end = match.index + raw.length;
 
-        if (isSelfClosing) {
-          // Self-closing tag like <1/>
-          const Component = getComponent(tagName);
-          current.push(createElement(Component, { key: nodeKey++ }));
-        } else if (isClosing) {
-          // Closing tag like </0>
-          const last = stack.pop()!;
-          const Component = getComponent(last.tag);
-          const element = createElement(Component, { key: nodeKey++ }, ...current);
-          current = last.children;
-          current.push(element);
-        } else {
-          // Opening tag like <0>
-          stack.push({ tag: tagName, children: current });
-          current = [];
-        }
+      if (closing) {
+        const opener = stack.pop()!;
+        const element = createElement(opener.component, { key: nodeKey++ }, ...current);
+        current = opener.siblings;
+        current.push(element);
+      } else if (selfClosing) {
+        current.push(createElement(component, { key: nodeKey++ }));
       } else {
-        let textEnd = input.indexOf('<', i);
-        if (textEnd === -1) textEnd = input.length;
-        const text = input.slice(i, textEnd);
-        if (whitespace || text.trim() !== '') current.push(text);
-        i = textEnd;
+        stack.push({ tag, raw, component, siblings: current });
+        current = [];
       }
+    }
+
+    pushText(input.slice(end));
+
+    // An opening tag that was never closed is text after all
+    while (stack.length > 0) {
+      const { raw, siblings } = stack.pop()!;
+      current = [...siblings, raw, ...current];
     }
 
     return current;

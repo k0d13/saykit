@@ -32,6 +32,15 @@ function readId(item: { extractedComments: string[] }) {
   return item.extractedComments.find((c) => c.startsWith('id:'))?.slice(3);
 }
 
+// A translator comment starting `id:` is escaped with a backslash, so it cannot pose as the id
+function escapeComment(comment: string) {
+  return comment.replace(/^\\*id:/, '\\$&');
+}
+
+function unescapeComment(comment: string) {
+  return comment.replace(/^\\(\\*id:)/, '$1');
+}
+
 function createPoFormatter(options: FormatterOptions = {}): Formatter {
   return {
     extension: '.po',
@@ -43,7 +52,7 @@ function createPoFormatter(options: FormatterOptions = {}): Formatter {
         const id = readId(item);
         const comments = item.extractedComments //
           .filter((c) => !c.startsWith('id:'))
-          .map((c) => c.trim());
+          .map((c) => unescapeComment(c.trim()));
 
         return {
           id,
@@ -84,7 +93,7 @@ function createPoFormatter(options: FormatterOptions = {}): Formatter {
 
         const comments = [];
         if (message.id) comments.push(`id:${message.id}`);
-        if (message.comments.length) comments.push(...message.comments);
+        comments.push(...message.comments.map(escapeComment));
         item.extractedComments = comments;
 
         if (options.includeReferences !== false) {

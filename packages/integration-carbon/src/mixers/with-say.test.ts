@@ -65,6 +65,11 @@ describe('createWithSay', () => {
     expect(new SayButton().label).toBeUndefined();
   });
 
+  it('accepts a subclass of Modal', () => {
+    abstract class Feedback extends Modal {}
+    expect(withSay(Feedback).prototype).toBeInstanceOf(Modal);
+  });
+
   it('treats Modal as a component base', () => {
     const SayModal = withSay(Modal);
     expect(SayModal.prototype).toBeInstanceOf(Modal);

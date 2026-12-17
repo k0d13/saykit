@@ -116,6 +116,15 @@ describe.each(Object.entries(storages))('createScope over %s', (_name, build) =>
     expect(scope.say.locale).toBe('en');
   });
 
+  it('leaves nothing behind when restores run out of order', () => {
+    const scope = createScope();
+    const first = scope.use(en);
+    const second = scope.use(fr);
+    first();
+    second();
+    expect(() => scope.say.locale).toThrow(/No view is in scope/);
+  });
+
   it('does nothing the second time a restore is called', () => {
     const scope = build();
     const restore = scope.use(en);

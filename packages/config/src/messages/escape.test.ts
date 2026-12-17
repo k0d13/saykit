@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compileMessage } from './compile.js';
 import { escapeIcuLiteral } from './escape.js';
 
 describe('escapeIcuLiteral', () => {
@@ -33,5 +34,13 @@ describe('escapeIcuLiteral', () => {
 
   it('returns empty text unchanged', () => {
     expect(escapeIcuLiteral('')).toBe('');
+  });
+
+  it.each(["{'{", "{'}", "}'{", "'{'", "#'{", "a '{#}' b"])('round-trips %j', (text) => {
+    for (const hash of [false, true]) {
+      const escaped = escapeIcuLiteral(text, hash);
+      const icu = hash ? `{n, plural, other {${escaped}}}` : escaped;
+      expect(compileMessage(icu)).toEqual(hash ? [3, '_n', { other: text }] : text);
+    }
   });
 });
