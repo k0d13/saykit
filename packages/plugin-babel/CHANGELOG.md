@@ -1,5 +1,12 @@
 # babel-plugin-saykit
 
+## 0.14.1
+
+### Patch Changes
+
+- 9f85c93: Rewrite macros in Next.js with a loader that `withSayKit` adds, so apps no longer need a `.babelrc` and compile with SWC again. An existing `.babelrc` keeps working, and `@babel/core` is now an optional peer dependency
+- @saykit/config@0.14.1
+
 ## 0.14.0
 
 ### Patch Changes
