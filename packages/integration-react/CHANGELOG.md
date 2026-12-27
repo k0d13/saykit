@@ -1,5 +1,15 @@
 # @saykit/react
 
+## 0.14.0
+
+### Patch Changes
+
+- 04c2021: Render `<Say>` in about half the time, and follow the store once per `<SayProvider>` rather than once per message
+- 98d3f4b: Never throw for a message missing from the catalogue: in development its source text is shown until it is extracted, and in production its id is written with a warning
+- 2c3175f: Leave the `<Say.Plural>` and other macro errors out of production bundles
+- 98d3f4b: Keep the elements inside `<Say>` mounted across renders, so an input no longer loses its text and focus when its parent renders
+- 2c3175f: Build only a view in a `<SayProvider>` given a locale and its messages, so an app without a store no longer ships one
+
 ## 0.13.3
 
 ### Patch Changes

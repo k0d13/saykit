@@ -1,5 +1,18 @@
 # @saykit/config
 
+## 0.14.0
+
+### Minor Changes
+
+- 98d3f4b: Generate source maps in the bundler plugin. A transformer may return `{ code, map }` as well as a string, and `config.transform` and the built-in transformers now always return the object
+
+### Patch Changes
+
+- 9263f6f: Search parent folders for `saykit.config.*`, so the CLI and plugins work from a subfolder
+- 04c2021: Compile large catalogues to a `JSON.parse` call, which loads in about half the time
+- 98d3f4b: Never throw for a message missing from the catalogue: in development its source text is shown until it is extracted, and in production its id is written with a warning
+- 9263f6f: Follow `include` patterns outside the config's folder in `extract --watch`, such as a sibling package in a monorepo
+
 ## 0.13.3
 
 ### Patch Changes
