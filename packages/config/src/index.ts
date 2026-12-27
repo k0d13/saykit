@@ -38,7 +38,10 @@ export function defineConfig<const C extends ConfigInput>(config: C): C {
   return config;
 }
 
-/** Find `saykit.config.*` in `cwd`, load and validate it, and bind the operations to it. */
+/**
+ * Find `saykit.config.*` in `cwd` or its nearest parent folder, load and validate it, and bind the
+ * operations to it.
+ */
 export function loadConfig(options: { cwd?: string } = {}): SayKitConfig {
   const config = load(resolve(options.cwd ?? process.cwd()));
   return {

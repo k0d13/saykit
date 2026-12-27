@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import * as z from 'zod';
 import { type Resolved, resolveConfig } from './resolve.js';
 import { Config } from './schema.js';
@@ -38,13 +38,25 @@ function diagnose(error: unknown, path: string) {
   }
 }
 
+/** The config in `cwd` or its nearest parent folder with one. */
+function find(cwd: string) {
+  let dir = cwd;
+  while (true) {
+    const file = CANDIDATES.map((name) => join(dir, name)).find((path) => existsSync(path));
+    if (file) return file;
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
 /**
- * Finds, loads and validates the config in `cwd`. Nothing is copied or rewritten, so `__dirname`,
- * `import.meta.dirname` and relative specifiers resolve against the config's own directory.
+ * Finds the config from `cwd` upwards, then loads and validates it. Nothing is copied or rewritten,
+ * so `__dirname`, `import.meta.dirname` and relative specifiers resolve against its own directory.
  */
 export function load(cwd: string): Resolved {
-  const file = CANDIDATES.map((name) => join(cwd, name)).find((path) => existsSync(path));
-  if (!file) throw new Error(`Could not find config file in ${cwd}`);
+  const file = find(cwd);
+  if (!file) throw new Error(`Could not find config file in ${cwd} or any parent folder`);
 
   let raw: unknown;
   try {

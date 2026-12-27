@@ -127,6 +127,20 @@ describe('loadConfig', () => {
     expect(() => locales(createProject({}))).toThrow('Could not find config file');
   });
 
+  it('searches parent folders, and the nearest config wins', () => {
+    const root = createProject({
+      'saykit.config.cjs': `module.exports = { locales: ['en'], buckets: [] };`,
+      'src/deep/file.ts': '',
+      'apps/web/saykit.config.ts': `export default { locales: ['fr'], buckets: [] };`,
+      'apps/web/src/file.ts': '',
+    });
+
+    const config = loadConfig({ cwd: join(root, 'src/deep') });
+    expect(config.locales).toEqual(['en']);
+    expect(config.root).toBe(root);
+    expect(locales(join(root, 'apps/web/src'))).toEqual(['fr']);
+  });
+
   it('prefers the first supported extension', () => {
     const root = createProject({
       'saykit.config.js': `module.exports = { locales: ['js'], buckets: [] };`,

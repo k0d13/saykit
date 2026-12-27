@@ -6,7 +6,7 @@ import { compileBucket } from './compile.js';
 import { type Bucket, type Resolved, toId } from './config/resolve.js';
 import type { Message } from './config/schema.js';
 import { logger } from './logger.js';
-import { watchDirectory } from './watch.js';
+import { sourceRoots, watchDirectory } from './watch.js';
 
 /**
  * Expand a bucket's include and exclude patterns into a list of files.
@@ -123,16 +123,13 @@ export async function extract(config: Resolved, options: { watch?: boolean } = {
   if (!options.watch) return;
 
   logger().header('👀 Watching for changes');
-  watchDirectory(
-    config.root,
-    async (path) => {
-      for (const { bucket, index, write } of extractors) {
-        // Checked first, since a broad `include` can match the catalogues too
-        if (bucket.isCatalogue(path)) compileBucket(config, bucket);
-        else if (bucket.includes(path) && (await index(path))) write();
-      }
-    },
-    true,
-  );
+  async function onChange(path: string) {
+    for (const { bucket, index, write } of extractors) {
+      // Checked first, since a broad `include` can match the catalogues too
+      if (bucket.isCatalogue(path)) compileBucket(config, bucket);
+      else if (bucket.includes(path) && (await index(path))) write();
+    }
+  }
+  for (const root of sourceRoots(config)) watchDirectory(root, onChange, true);
   await new Promise<never>(() => {});
 }
