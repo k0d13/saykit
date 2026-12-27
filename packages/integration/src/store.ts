@@ -1,5 +1,6 @@
+import { PRODUCTION } from './build.js';
 import type { Catalogue } from './catalogue.js';
-import { seal } from './inspect.js';
+import { label } from './inspect.js';
 import type { View } from './view.js';
 
 export namespace Store {
@@ -104,24 +105,6 @@ export function createStore<Locale extends string>(
   // The switch to `intended` while in flight, shared with a second caller
   let pending: Promise<void> | undefined;
 
-  function settle(at: number) {
-    if (at === generation) pending = undefined;
-  }
-
-  function swap(view: View<Locale>, at: number) {
-    if (at !== generation) return;
-    // A switch back mid-load lands on the current view, so nothing changed
-    if (view === current) return;
-
-    current = view;
-    for (const listener of listeners) listener(current);
-  }
-
-  // Forget the intent, so a locale whose load threw can be asked for again
-  function undo(at: number) {
-    if (at === generation) intended = current.locale;
-  }
-
   const store: Store<Locale> = {
     get say() {
       return current;
@@ -132,30 +115,34 @@ export function createStore<Locale extends string>(
 
       const at = ++generation;
       intended = target;
+      pending = undefined;
+
+      function swap(view: View<Locale>) {
+        if (at !== generation) return;
+        pending = undefined;
+        // A switch back mid-load lands on the current view, so nothing changed
+        if (view === current) return;
+
+        current = view;
+        for (const listener of listeners) listener(current);
+      }
+
+      function undo(error: unknown): never {
+        // Lets a locale whose load failed be retried
+        if (at === generation) {
+          pending = undefined;
+          intended = current.locale;
+        }
+        throw error;
+      }
 
       try {
         // Loaded locales switch synchronously
         const loading = catalogue.load(target);
-
-        if (loading instanceof Promise)
-          return (pending = loading.then(
-            (view) => {
-              settle(at);
-              swap(view, at);
-            },
-            (error: unknown) => {
-              settle(at);
-              undo(at);
-              throw error;
-            },
-          ));
-
-        pending = undefined;
-        swap(loading, at);
+        if (loading instanceof Promise) return (pending = loading.then(swap, undo));
+        swap(loading);
       } catch (error) {
-        pending = undefined;
-        undo(at);
-        throw error;
+        undo(error);
       }
     },
 
@@ -167,5 +154,6 @@ export function createStore<Locale extends string>(
     },
   };
 
-  return seal(store, 'Store', () => current.locale);
+  if (!PRODUCTION) label(store, 'Store', () => current.locale);
+  return Object.freeze(store);
 }

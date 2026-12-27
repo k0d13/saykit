@@ -1,21 +1,23 @@
-import {
-  dateTimeFormat,
-  likelyScript,
-  numberFormat,
-  pluralRules,
-  toDate,
-  toNumeric,
-} from './runtime.js';
+import { likelyScript, rememberCounts, toNumeric, toTime } from './runtime.js';
+
+// Apart from `Kind`, as bundlers inline constants but not objects
+const VALUE = 0;
+const NUMBER = 1;
+const DATE_TIME = 2;
+const PLURAL = 3;
+const ORDINAL = 4;
+const SELECT = 5;
+const HASH = 6;
 
 /** The number each compiled node starts with. Part of the format, so only ever append. */
 export const Kind = {
-  Value: 0,
-  Number: 1,
-  DateTime: 2,
-  Plural: 3,
-  Ordinal: 4,
-  Select: 5,
-  Hash: 6,
+  Value: VALUE,
+  Number: NUMBER,
+  DateTime: DATE_TIME,
+  Plural: PLURAL,
+  Ordinal: ORDINAL,
+  Select: SELECT,
+  Hash: HASH,
 } as const;
 
 export type Kind = (typeof Kind)[keyof typeof Kind];
@@ -61,14 +63,23 @@ export namespace Message {
   export type Values = Record<string, unknown>;
 }
 
-type Formatter = (values: Message.Values) => unknown;
+type Numeric = number | bigint;
+type Formatter = (value: Numeric) => string;
 
-interface Context {
+/** Skips what every object inherits, such as `constructor`, as none of it is a string or array. */
+export function lookup(messages: Message.Cases, key: string): Message | undefined {
+  const found = messages[key];
+  return typeof found === 'string' || Array.isArray(found) ? found : undefined;
+}
+
+export interface Context {
   locale: string;
-  /** The locale's direction, or `undefined` when values are not isolated. */
-  dir: 'ltr' | 'rtl' | 'auto' | undefined;
-  /** The enclosing plural's offset number, for a `#` to write. */
-  hash: Formatter | undefined;
+  /** Opens the isolate around a value. Empty for none */
+  value: string;
+  /** The same for a number or a date. Set by the first one, as `Intl.Locale` is slow to start */
+  localised: string | undefined;
+  /** By node, as the shared key below is slow to build */
+  formatters: WeakMap<object, Formatter>;
 }
 
 // First strong and right-to-left isolates, and the pop that ends each. No left-to-right
@@ -78,183 +89,144 @@ const RLI = String.fromCharCode(0x2067);
 const PDI = String.fromCharCode(0x2069);
 
 // Scripts written right to left, from CLDR's script metadata
-const RTL = new Set(['Adlm', 'Arab', 'Hebr', 'Mand', 'Nkoo', 'Rohg', 'Syrc', 'Thaa']);
+const RTL = /Adlm|Arab|Hebr|Mand|Nkoo|Rohg|Syrc|Thaa/;
 
-type Direction = 'ltr' | 'rtl' | 'auto';
-
-// Cached because `maximize` is slow and an inline message is compiled on every call
-const directions = new Map<string, Direction>();
-
-function localeDir(locale: string) {
-  let dir = directions.get(locale);
-  if (!dir) {
-    const script = likelyScript(locale);
-    if (!script) dir = 'auto';
-    else dir = RTL.has(script) ? 'rtl' : 'ltr';
-    directions.set(locale, dir);
-  }
-  return dir;
-}
-
-/**
- * Isolate a written value the way MessageFormat 2 does by default.
- *
- * A number or date runs in the locale's direction, so it needs an isolate only in a right-to-left
- * message. Anything else could be in any script, so its first strong character decides.
- */
-function isolate(ctx: Context, written: string, localised: boolean) {
-  if (!ctx.dir) return written;
-  if (!localised) return FSI + written + PDI;
-  if (ctx.dir === 'ltr') return written;
-  return (ctx.dir === 'rtl' ? RLI : FSI) + written + PDI;
-}
-
-/** A value that cannot be formatted is written as given: a message never throws over one. */
-function unformattable(kind: string, value: unknown) {
-  console.warn(`saykit: cannot format ${String(value)} as a ${kind}`);
-  return String(value);
-}
-
-/** Building can fail on options this engine rejects, such as an unknown currency. */
-function prepare<T>(kind: string, make: () => T): T | undefined {
-  try {
-    return make();
-  } catch (error) {
-    console.warn(`saykit: cannot build a ${kind} formatter`, error);
-    return undefined;
-  }
-}
-
-function formatNumber(
-  ctx: Context,
-  value: Formatter,
-  options?: Intl.NumberFormatOptions,
-  scale?: number,
-): Formatter {
-  const format = prepare('number', () => numberFormat(ctx.locale, options));
-
-  return (values) => {
-    const raw = value(values);
-    if (raw === undefined) return undefined;
-
-    const number = toNumeric(raw);
-    if (number === undefined || !format) return unformattable('number', raw);
-
-    let scaled = number;
-    if (scale !== undefined)
-      // A bigint keeps its precision through a whole-number scale only
-      scaled =
-        typeof number === 'bigint' && Number.isInteger(scale)
-          ? number * BigInt(scale)
-          : Number(number) * scale;
-
-    return isolate(ctx, format(scaled), true);
+export function createContext(
+  locale: string,
+  options: { bidiIsolation?: 'default' | 'none' } = {},
+): Context {
+  const none = options.bidiIsolation === 'none';
+  return {
+    locale,
+    value: none ? '' : FSI,
+    localised: none ? '' : undefined,
+    formatters: new WeakMap(),
   };
 }
 
-/** A plural's or a select's cases, built, with `other` split out as the fallback. */
-function arms(cases: Message.Cases, ctx: Context) {
-  const built = new Map<string, Formatter>();
-  for (const [key, node] of Object.entries(cases)) built.set(key, build(node, ctx));
-  const other = built.get('other');
-  return { built, other };
+/** Isolate a written value the way MessageFormat 2 does by default. */
+function isolate(open: string, written: string) {
+  return open ? open + written + PDI : written;
 }
 
-/** Walk a node once, building `Intl` objects and cases up front and leaving values for call time. */
-function build(node: Message, ctx: Context): Formatter {
-  if (typeof node === 'string') return () => node;
+// Shared by every view, as constructing an `Intl` object is slow
+const formatters = new Map<string, Formatter>();
+
+function localeIsolate(locale: string) {
+  const script = likelyScript(locale);
+  // Leaves it to the value's first strong character
+  if (!script) return FSI;
+  return RTL.test(script) ? RLI : '';
+}
+
+/** For a plural, this finds the category instead. */
+function formatterFor(node: Message & object, ctx: Context) {
+  let formatter = ctx.formatters.get(node);
+  if (!formatter) {
+    const [kind, , detail, scale] = node as [Kind, string, object?, number?];
+    let options = detail;
+    // A plural's detail is its cases, which do not change its rules
+    if (kind === PLURAL) options = { type: 'cardinal' };
+    if (kind === ORDINAL) options = { type: 'ordinal' };
+
+    const key = JSON.stringify([ctx.locale, kind, options, scale]);
+    formatter = formatters.get(key) ?? createFormatter(kind, ctx.locale, options, scale);
+    formatters.set(key, formatter);
+    ctx.formatters.set(node, formatter);
+  }
+  return formatter;
+}
+
+function createFormatter(kind: Kind, locale: string, options?: object, scale = 1): Formatter {
+  if (kind === DATE_TIME) return new Intl.DateTimeFormat(locale, options).format as Formatter;
+
+  if (kind === PLURAL || kind === ORDINAL) {
+    const rules = new Intl.PluralRules(locale, options);
+    // `Intl.PluralRules` takes a number, never a bigint
+    return rememberCounts((value) => rules.select(Number(value)));
+  }
+
+  const { format } = new Intl.NumberFormat(locale, options);
+  return rememberCounts((value) =>
+    format(
+      // A bigint keeps its precision through a whole-number scale only
+      typeof value === 'bigint' && Number.isInteger(scale)
+        ? value * BigInt(scale)
+        : Number(value) * scale,
+    ),
+  );
+}
+
+/**
+ * Write a message, or one node of it.
+ *
+ * @param hash The enclosing plural's number less its offset, for a `#` to write
+ */
+export function write(node: Message, values: Message.Values, ctx: Context, hash?: Numeric): string {
+  if (typeof node === 'string') return node;
 
   if (typeof node[0] !== 'number') {
-    const parts = (node as Message[]).map((part) => build(part, ctx));
-    return (values) => {
-      let written = '';
-      for (const part of parts) written += part(values) ?? '';
-      return written;
-    };
+    let written = '';
+    for (const part of node as Message[]) written += write(part, values, ctx, hash);
+    return written;
   }
 
-  // Every operand is a descriptor key, read as is
-  function read(key: string): Formatter {
-    return (values) => values[key];
-  }
+  let raw = values[node[1] as string];
 
   switch (node[0]) {
-    case Kind.Value: {
-      const key = node[1];
-      // Always written as text, so turning isolation off only removes the marks
-      return (values) => {
-        const value = values[key];
-        return value === undefined ? value : isolate(ctx, String(value), false);
-      };
+    case SELECT: {
+      const cases = node[2];
+      return write(
+        (raw === undefined ? raw : lookup(cases, String(raw))) ?? cases.other ?? '',
+        values,
+        ctx,
+        hash,
+      );
     }
 
-    case Kind.Number:
-      return formatNumber(ctx, read(node[1]), node[2], node[3]);
-
-    case Kind.DateTime: {
-      const value = read(node[1]);
-      const format = prepare('date', () => dateTimeFormat(ctx.locale, node[2]));
-      return (values) => {
-        const raw = value(values);
-        if (raw === undefined) return undefined;
-        const date = toDate(raw);
-        if (!date || !format) return unformattable('date', raw);
-        return isolate(ctx, format.format(date), true);
-      };
-    }
-
-    case Kind.Plural:
-    case Kind.Ordinal: {
-      const value = read(node[1]);
+    case PLURAL:
+    case ORDINAL: {
+      const cases = node[2];
       const offset = node[3] ?? 0;
-      const rules = pluralRules(ctx.locale, node[0] === Kind.Ordinal ? 'ordinal' : 'cardinal');
-
-      function shift(number: number | bigint) {
-        if (offset === 0) return number;
-        return typeof number === 'bigint' ? number - BigInt(offset) : number - offset;
-      }
-
-      // A `#` in any case writes this plural's number, less its offset
-      const hash: Formatter = (values) => {
-        const number = toNumeric(value(values));
-        return number === undefined ? undefined : shift(number);
-      };
-      const { built, other } = arms(node[2], { ...ctx, hash });
-
-      return (values) => {
-        const number = toNumeric(value(values));
-        let arm: Formatter | undefined;
-        if (number !== undefined) {
-          // An exact case matches before the offset, so `=1` still means one
-          arm = built.get(`=${String(number)}`);
-          arm ??= built.get(rules(shift(number)));
-        }
-        return (arm ?? other)?.(values);
-      };
+      const number = toNumeric(raw);
+      const shifted = typeof number === 'bigint' ? number - BigInt(offset) : number - offset;
+      return write(
+        // An exact case matches before the offset, so `=1` still means one
+        cases[`=${number}`] ?? cases[formatterFor(node, ctx)(shifted)] ?? cases.other ?? '',
+        values,
+        ctx,
+        shifted,
+      );
     }
 
-    case Kind.Select: {
-      const value = read(node[1]);
-      const { built, other } = arms(node[2], ctx);
-      return (values) => {
-        const raw = value(values);
-        const arm = raw === undefined ? undefined : built.get(String(raw));
-        return (arm ?? other)?.(values);
-      };
-    }
-
-    default: {
+    case HASH:
       // Only a plural makes a `#` a node, so one outside it is text
-      if (!ctx.hash) return () => '#';
-      return formatNumber(ctx, ctx.hash);
-    }
+      if (hash === undefined) return '#';
+      raw = Number.isNaN(hash) ? undefined : hash;
   }
+
+  if (raw === undefined) return '';
+  // Always written as text, so turning isolation off only removes the marks
+  if (node[0] === VALUE) return isolate(ctx.value, String(raw));
+
+  const isDate = node[0] === DATE_TIME;
+  try {
+    const value = isDate ? toTime(raw) : toNumeric(raw);
+    if (!Number.isNaN(value)) {
+      ctx.localised ??= localeIsolate(ctx.locale);
+      return isolate(ctx.localised, formatterFor(node, ctx)(value));
+    }
+  } catch (error) {
+    // Options `Intl` rejects, such as an unknown currency
+    console.warn(error);
+  }
+  // A message never throws over a value
+  console.warn(`saykit: cannot format ${String(raw)} as a ${isDate ? 'date' : 'number'}`);
+  return String(raw);
 }
 
 /**
  * Compile one message into the function that formats it.
- *
- * Called once per message per locale; a view memoises the result.
  *
  * @param message The compiled message, as the CLI emitted it
  * @param locale The locale to format in
@@ -264,11 +236,8 @@ function build(node: Message, ctx: Context): Formatter {
 export function compileMessage(
   message: Message,
   locale: string,
-  options: { bidiIsolation?: 'default' | 'none' } = {},
+  options?: { bidiIsolation?: 'default' | 'none' },
 ): (values: Message.Values) => string {
-  if (typeof message === 'string') return () => message;
-
-  const dir = options.bidiIsolation === 'none' ? undefined : localeDir(locale);
-  const formatter = build(message, { locale, dir, hash: undefined });
-  return (values) => String(formatter(values) ?? '');
+  const ctx = createContext(locale, options);
+  return (values) => write(message, values, ctx);
 }

@@ -10,6 +10,8 @@ import type { Catalogue, Message, Scope, Store, View } from 'saykit';
 
 A **catalogue** owns the locales and where each one's messages come from; it never formats. A **view** is one locale bound to its messages: callable, immutable, and what application code holds. A **store** holds one view at a time and says when it changed.
 
+The package has a smaller production build, without the errors and checks that only help in development. Vite, webpack and Next.js use it in production by themselves. With esbuild, pass `--conditions=production,module`.
+
 import { TypeTable } from 'fumadocs-ui/components/type-table';
 
 ## `createCatalogue(messages, options?)`

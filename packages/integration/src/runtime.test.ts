@@ -1,30 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { dateTimeFormat, numberFormat, pluralRules, toDate, toNumeric } from './runtime.js';
+import { describe, expect, it, vi } from 'vitest';
+import { rememberCounts, toNumeric, toTime } from './runtime.js';
 
-describe('formatters', () => {
-  it('keeps one per kind, locale and options bag', () => {
-    // Constructing an `Intl` object is expensive, so it must be shared
-    expect(numberFormat('en-US')).toBe(numberFormat('en-US'));
-    expect(numberFormat('en-US', { style: 'percent' })).not.toBe(numberFormat('en-US'));
-    expect(numberFormat('fr-FR')).not.toBe(numberFormat('en-US'));
-    expect(dateTimeFormat('en-US', { year: 'numeric' })).toBe(
-      dateTimeFormat('en-US', { year: 'numeric' }),
-    );
+describe('rememberCounts', () => {
+  it('returns what the function would, however often it is asked', () => {
+    const numbers = [0, -0, 1, 2, 1023, 1024, 2048, -1, 1.5, 7n, 1e21, Infinity, Number.NaN];
+    const { format } = new Intl.NumberFormat('ar-EG');
+    const remembered = rememberCounts(format);
+    for (const number of [...numbers, ...numbers.toReversed(), ...numbers])
+      expect(remembered(number)).toBe(format(number));
   });
 
-  it('writes every kind of number as `Intl` does, however often it is asked', () => {
-    const numbers = [0, -0, 1, 2, 999, 1000, -1, 1.5, 7n, 1e21, Infinity, Number.NaN];
-    const intl = new Intl.NumberFormat('ar-EG');
-    const rules = new Intl.PluralRules('ar-EG');
-    for (const number of [...numbers, ...numbers.toReversed(), ...numbers]) {
-      expect(numberFormat('ar-EG')(number)).toBe(intl.format(number));
-      expect(pluralRules('ar-EG', 'cardinal')(number)).toBe(rules.select(Number(number)));
-    }
-  });
-
-  it('keeps the cardinal and ordinal rules apart', () => {
-    expect(pluralRules('en-US', 'cardinal')(2)).toBe('other');
-    expect(pluralRules('en-US', 'ordinal')(2)).toBe('two');
+  it('asks once for a whole number below 1024, and every time for any other', () => {
+    const format = vi.fn(String);
+    const remembered = rememberCounts(format);
+    for (const number of [5, 5, 1024, 1024, 5n, 5n]) remembered(number);
+    expect(format).toHaveBeenCalledTimes(5);
   });
 });
 
@@ -39,25 +29,29 @@ describe('toNumeric', () => {
     expect(toNumeric(10n ** 25n)).toBe(10n ** 25n);
   });
 
-  it('reads nothing numeric as nothing', () => {
-    expect(toNumeric('lots')).toBeUndefined();
-    expect(toNumeric('')).toBeUndefined();
-    expect(toNumeric(null)).toBeUndefined();
+  it('reads anything else as `NaN`', () => {
+    expect(toNumeric('lots')).toBeNaN();
+    expect(toNumeric('')).toBeNaN();
+    expect(toNumeric(null)).toBeNaN();
   });
 });
 
-describe('toDate', () => {
+describe('toTime', () => {
   const when = new Date(2020, 0, 2);
 
   it('reads a Date, an epoch offset, a string or a wrapper', () => {
-    expect(toDate(when)).toBe(when);
-    expect(toDate(when.getTime())?.getTime()).toBe(when.getTime());
-    expect(toDate('2020-01-02T00:00:00')?.getTime()).toBe(when.getTime());
-    expect(toDate({ valueOf: () => when.getTime() })?.getTime()).toBe(when.getTime());
+    expect(toTime(when)).toBe(when.getTime());
+    expect(toTime(when.getTime())).toBe(when.getTime());
+    expect(toTime('2020-01-02T00:00:00')).toBe(when.getTime());
+    expect(toTime({ valueOf: () => when.getTime() })).toBe(when.getTime());
   });
 
-  it('reads an invalid date as nothing', () => {
-    expect(toDate('someday')).toBeUndefined();
-    expect(toDate(new Date(Number.NaN))).toBeUndefined();
+  it('reads anything else as `NaN`', () => {
+    expect(toTime('someday')).toBeNaN();
+    expect(toTime(new Date(Number.NaN))).toBeNaN();
+    expect(toTime(null)).toBeNaN();
+    expect(toTime(true)).toBeNaN();
+    // One past the largest timestamp, which `Intl` throws on
+    expect(toTime(8.64e15 + 1)).toBeNaN();
   });
 });

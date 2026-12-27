@@ -1,4 +1,4 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type {
   DateTimeOptions,
   Disallow,
@@ -44,17 +44,10 @@ export function Say(props: {
     descriptor[key] = key.startsWith('_') && typeof value === 'string' ? hideTags(value) : value;
   }
 
-  return render(
-    GET_SAY().call(descriptor as View.Descriptor),
-    (tag) => {
-      const element = props[`_${tag}`];
-      return isValidElement(element) ? element : undefined;
-    },
-    props.whitespace,
-  );
+  return render(GET_SAY().call(descriptor as View.Descriptor), props, props.whitespace);
 }
 
-export namespace Say {
+export declare namespace Say {
   /**
    * Define a pluralised message.
    *
@@ -76,10 +69,7 @@ export namespace Say {
     props: { _: number | Named<number> } & PropsWithJSXSafeKeys<
       Disallow<NumeralOptions<ReactNode>, 'id' | 'context'>
     >,
-  ): ReactNode {
-    void props;
-    throw new Error("'Say.Plural' is a macro and must be used with the relevant saykit plugin");
-  }
+  ): ReactNode;
 
   /**
    * Define an ordinal message ("1st", "2nd", "3rd").
@@ -104,10 +94,7 @@ export namespace Say {
     props: { _: number | Named<number> } & PropsWithJSXSafeKeys<
       Disallow<NumeralOptions<ReactNode>, 'id' | 'context'>
     >,
-  ): ReactNode {
-    void props;
-    throw new Error("'Say.Ordinal' is a macro and must be used with the relevant saykit plugin");
-  }
+  ): ReactNode;
 
   /**
    * Define a select message, for gender, status, or other categories.
@@ -131,10 +118,7 @@ export namespace Say {
     props: { _: string | number | Named<string | number> } & PropsWithJSXSafeKeys<
       Disallow<SelectOptions<ReactNode>, 'id' | 'context'>
     >,
-  ): ReactNode {
-    void props;
-    throw new Error("'Say.Select' is a macro and must be used with the relevant saykit plugin");
-  }
+  ): ReactNode;
 
   /**
    * Format a number the way the active locale writes one.
@@ -157,10 +141,7 @@ export namespace Say {
    */
   export function Number(
     props: { _: number | Named<number> } & Disallow<NumberOptions, 'id' | 'context'>,
-  ): ReactNode {
-    void props;
-    throw new Error("'Say.Number' is a macro and must be used with the relevant saykit plugin");
-  }
+  ): ReactNode;
 
   /**
    * Format the date portion of a value the way the active locale writes one.
@@ -181,10 +162,7 @@ export namespace Say {
       DateTimeOptions,
       'id' | 'context'
     >,
-  ): ReactNode {
-    void props;
-    throw new Error("'Say.Date' is a macro and must be used with the relevant saykit plugin");
-  }
+  ): ReactNode;
 
   /**
    * Format the time portion of a value the way the active locale writes one.
@@ -205,8 +183,15 @@ export namespace Say {
       DateTimeOptions,
       'id' | 'context'
     >,
-  ): ReactNode {
-    void props;
-    throw new Error("'Say.Time' is a macro and must be used with the relevant saykit plugin");
-  }
+  ): ReactNode;
 }
+
+if (process.env.NODE_ENV !== 'production')
+  for (const name of ['Plural', 'Ordinal', 'Select', 'Number', 'Date', 'Time'])
+    Object.defineProperty(Say, name, {
+      value: () => {
+        throw new Error(
+          `'Say.${name}' is a macro and must be used with the relevant saykit plugin`,
+        );
+      },
+    });

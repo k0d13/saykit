@@ -1,5 +1,6 @@
-import { seal } from './inspect.js';
-import { compileMessage, type Message } from './message.js';
+import { PRODUCTION } from './build.js';
+import { label } from './inspect.js';
+import { createContext, lookup, type Message, write } from './message.js';
 import type {
   DateTimeOptions,
   Disallow,
@@ -9,8 +10,10 @@ import type {
   SelectOptions,
 } from './types.js';
 
-function macro(name: string): never {
-  throw new Error(`'${name}' is a macro and must be used with the relevant saykit plugin`);
+function macro(name: string) {
+  return () => {
+    throw new Error(`'${name}' is a macro and must be used with the relevant saykit plugin`);
+  };
 }
 
 export namespace View {
@@ -243,7 +246,8 @@ export interface View<Locale extends string = string> {
 }
 
 // `process` is missing in a browser without a bundler
-const development = typeof process !== 'undefined' && process.env.NODE_ENV !== 'production';
+const development =
+  !PRODUCTION && typeof process !== 'undefined' && process.env.NODE_ENV !== 'production';
 
 /**
  * A frozen deep copy of some messages. `Object.fromEntries` keeps a `__proto__` key as an own
@@ -273,70 +277,38 @@ export function createView<Locale extends string>(
   messages: View.Messages,
   options: View.Options = {},
 ): View<Locale> {
-  const { bidiIsolation } = options;
-  // Only what was set, so a view built with no options reports none
-  const ownOptions: View.Options = Object.freeze(bidiIsolation ? { bidiIsolation } : {});
+  const ownOptions = Object.freeze({ ...options });
 
   // Frozen in development to catch edits. Production skips the copy, which is slow at this size
   const own = development ? (snapshot(messages) as View.Messages) : messages;
 
-  function untransformed() {
-    return macro('say');
-  }
-  const say = untransformed as unknown as View<Locale>;
+  const say = macro('say') as unknown as View<Locale>;
 
-  type Format = (values: Message.Values) => string;
-  const compiled = new Map<string, Format>();
-  // By identity, as the transform declares each inline message once per module
-  const inline = new WeakMap<object, Format>();
-
-  function formatInline(message: Message) {
-    if (typeof message === 'string') return () => message;
-    let format = inline.get(message);
-    if (!format) inline.set(message, (format = compileMessage(message, locale, ownOptions)));
-    return format;
-  }
+  const ctx = createContext(locale, ownOptions);
+  const missing = new Set<string>();
 
   function call(descriptor: View.Descriptor) {
     // Asserted because the index signature keeps `in` from narrowing
     const { id, message } = descriptor as { id?: string; message?: Message };
 
-    // Own keys only, so an id like `constructor` is not found on the prototype
-    if (message !== undefined && (id === undefined || !Object.hasOwn(own, id)))
-      return formatInline(message)(descriptor);
-
-    const key = String(id);
-    let format = compiled.get(key);
-
-    if (!format) {
-      let found = Object.hasOwn(own, key) ? own[key] : undefined;
-      if (found === undefined) {
-        // Cached like any other message, so this warns once
-        console.warn(`saykit: no message for ${key} in locale '${locale}'`);
-        found = key;
-      }
-      compiled.set(key, (format = compileMessage(found, locale, ownOptions)));
+    const found = lookup(own, id as string) ?? message;
+    if (found === undefined) {
+      const key = String(id);
+      if (!missing.has(key)) console.warn(`saykit: no message for ${key} in locale '${locale}'`);
+      missing.add(key);
+      return key;
     }
 
-    return format(descriptor);
+    return write(found, descriptor, ctx);
   }
 
-  return seal(
-    Object.defineProperties(say, {
-      locale: { value: locale, enumerable: true },
-      messages: { value: own, enumerable: true },
-      options: { value: ownOptions, enumerable: true },
-      // Own, so it shadows `Function.prototype.call`: the transform compiles
-      // every message down to `say.call({ id, ... })`
-      call: { value: call },
-      plural: { value: () => macro('say.plural') },
-      ordinal: { value: () => macro('say.ordinal') },
-      select: { value: () => macro('say.select') },
-      number: { value: () => macro('say.number') },
-      date: { value: () => macro('say.date') },
-      time: { value: () => macro('say.time') },
-    }),
-    'View',
-    () => locale,
-  );
+  // Shadows `Function.prototype.call`, as the transform writes `say.call({ id, ... })`
+  Object.assign(say, { locale, messages: own, options: ownOptions, call });
+
+  if (!PRODUCTION) {
+    for (const name of ['plural', 'ordinal', 'select', 'number', 'date', 'time'])
+      Object.defineProperty(say, name, { value: macro(`say.${name}`) });
+    label(say, 'View', () => locale);
+  }
+  return Object.freeze(say);
 }

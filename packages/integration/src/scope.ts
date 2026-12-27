@@ -1,4 +1,5 @@
-import { seal } from './inspect.js';
+import { PRODUCTION } from './build.js';
+import { label } from './inspect.js';
 import type { Store } from './store.js';
 import type { View } from './view.js';
 
@@ -210,5 +211,6 @@ export function createScope(storage: Scope.Storage = createVariableStorage()): S
     },
   };
 
-  return seal(scope, 'Scope', () => peek()?.locale);
+  if (!PRODUCTION) label(scope, 'Scope', () => peek()?.locale);
+  return Object.freeze(scope);
 }

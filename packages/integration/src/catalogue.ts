@@ -1,3 +1,4 @@
+import { lookup } from './message.js';
 import { likelyScript } from './runtime.js';
 import { createView, type View } from './view.js';
 
@@ -142,30 +143,24 @@ export function createCatalogue<const Locale extends string = string>(
   messages: Record<Locale, Catalogue.Source>,
   options: Catalogue.Options = {},
 ): Catalogue<Locale> {
-  // Copied, so the caller cannot later change how views not yet built format
-  const { bidiIsolation } = options;
-
   // Null prototype, so a locale named like an `Object.prototype` member reads as unconfigured
-  const sources = Object.assign(
-    Object.create(null) as Record<Locale, Catalogue.Source | undefined>,
-    messages,
-  );
+  const sources: Record<Locale, Catalogue.Source | undefined> = { __proto__: null, ...messages };
+
+  // Copied, as views are built later
+  const ownOptions = { ...options };
 
   // Copied out once, so the caller cannot later change which locales this has
-  const keys = Object.freeze(Object.keys(sources) as Locale[]);
+  const locales = Object.freeze(Object.keys(sources)) as unknown as readonly [Locale, ...Locale[]];
 
   // Checked at runtime, for records built at runtime
-  if (keys.length === 0) throw new Error('A catalogue needs at least one locale');
-
-  const locales = keys as readonly [Locale, ...Locale[]];
+  if (locales[0] === undefined) throw new Error('A catalogue needs at least one locale');
 
   // Parsed once for `match`, leaving out locales that aren't well-formed tags
   const tags = locales.flatMap((locale) => {
     const tag = parseTag(locale);
-    return tag ? [[locale, tag] as const] : [];
+    return tag ? [{ ...tag, locale }] : [];
   });
 
-  const store = new Map<Locale, View.Messages>();
   const views = new Map<Locale, View<Locale>>();
 
   // In-flight loads, so two loads of a locale share one thunk call
@@ -175,11 +170,13 @@ export function createCatalogue<const Locale extends string = string>(
   function fill(locale: Locale, produced: Catalogue.Produced) {
     // A dynamic import resolves to a module. Messages are strings or arrays, so an object `default`
     // is the module's export
-    const { default: inner } = produced;
-    const messages =
-      typeof inner === 'object' && !Array.isArray(inner) ? (inner as View.Messages) : produced;
+    const messages = (
+      lookup(produced as View.Messages, 'default') === undefined && produced.default
+        ? produced.default
+        : produced
+    ) as View.Messages;
 
-    if (!store.has(locale)) store.set(locale, messages as View.Messages);
+    if (!views.has(locale)) views.set(locale, createView(locale, messages, ownOptions));
     return catalogue.locale(locale);
   }
 
@@ -187,68 +184,52 @@ export function createCatalogue<const Locale extends string = string>(
     locales,
 
     locale(locale) {
-      const messages = store.get(locale);
-      if (!messages)
+      const view = views.get(locale);
+      if (!view)
         throw new Error(
           typeof sources[locale] === 'function'
             ? `Messages for locale '${locale}' have not been loaded yet`
             : `No messages for locale '${locale}'`,
         );
-
-      let view = views.get(locale);
-      if (!view) views.set(locale, (view = createView(locale, messages, { bidiIsolation })));
       return view;
     },
 
     loaded(locale) {
-      return store.has(locale);
+      return views.has(locale);
     },
 
     load(locale) {
-      if (store.has(locale)) return catalogue.locale(locale);
-
-      const pending = loading.get(locale);
-      if (pending) return pending;
-
       const source = sources[locale];
-      if (typeof source !== 'function') throw new Error(`No messages for locale '${locale}'`);
+      // `locale` throws when there is nothing to load
+      if (views.has(locale) || typeof source !== 'function') return catalogue.locale(locale);
 
-      const produced = source();
-      if (!(produced instanceof Promise)) return fill(locale, produced);
+      let task = loading.get(locale);
+      if (!task) {
+        const produced = source();
+        if (!(produced instanceof Promise)) return fill(locale, produced);
 
-      const task = produced.then(
-        (messages) => {
-          loading.delete(locale);
-          return fill(locale, messages);
-        },
-        (error: unknown) => {
-          // Dropped, so a failed import can be asked for again
-          loading.delete(locale);
-          throw error;
-        },
-      );
-
-      loading.set(locale, task);
+        task = produced
+          .then((messages) => fill(locale, messages))
+          // On failure too, so a failed import can be retried
+          .finally(() => loading.delete(locale));
+        loading.set(locale, task);
+      }
       return task;
     },
 
     match(...guesses) {
       for (const guess of guesses.flat()) {
-        if (typeof guess !== 'string' || guess === '') continue;
-        const tag = parseTag(guess);
-        if (!tag) {
-          // Lets a locale that isn't a well-formed tag still match itself
-          if (locales.includes(guess as Locale)) return guess as Locale;
-          continue;
-        }
-
+        // An absent guess has no tag, so it matches nothing
+        const tag = parseTag(guess as string);
+        const candidates = tags.filter((t) => t.language === tag?.language);
         const found =
-          tags.find(([, t]) => t.canonical === tag.canonical) ??
-          (tag.script
-            ? tags.find(([, t]) => t.language === tag.language && t.script === tag.script)
-            : undefined) ??
-          tags.find(([, t]) => t.language === tag.language);
-        if (found) return found[0];
+          candidates.find((t) => t.canonical === tag?.canonical) ??
+          candidates.find((t) => t.script && t.script === tag?.script) ??
+          candidates[0];
+        if (found) return found.locale;
+
+        // Lets a locale that isn't a well-formed tag still match itself
+        if (locales.includes(guess as Locale)) return guess as Locale;
       }
 
       return locales[0];

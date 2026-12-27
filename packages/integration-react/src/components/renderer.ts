@@ -1,17 +1,9 @@
-import {
-  cloneElement,
-  createElement,
-  isValidElement,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-
-type Slot = string | ReactElement;
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 interface Opener {
   tag: string;
   raw: string;
-  slot: Slot;
+  slot: ReactElement;
   siblings: ReactNode[];
 }
 
@@ -29,8 +21,7 @@ function reveal(text: string) {
 }
 
 /** Clones, as a component made during render would remount its element every time. */
-function fill(slot: Slot, position: number, children: ReactNode[]) {
-  if (!isValidElement(slot)) return createElement(slot, { key: position }, ...children);
+function fill(slot: ReactElement, position: number, children: ReactNode[]) {
   // Changing an element's own key still remounts it
   const key = slot.key === null ? position : `${position}:${slot.key}`;
   return cloneElement(slot, { key }, ...children);
@@ -40,12 +31,12 @@ function fill(slot: Slot, position: number, children: ReactNode[]) {
  * Turn a formatted message into text and elements. A function, not a component, to keep the tree
  * shallow.
  *
- * @param resolve The element behind a tag. A tag with none stays text
+ * @param props Holds the element behind each tag, under an underscore. A tag with none stays text
  * @param whitespace Whether to keep whitespace-only text, which React Native cannot render bare
  */
 export function render(
   message: string,
-  resolve: (tag: string) => Slot | undefined,
+  props: Record<string, unknown>,
   whitespace = true,
 ): ReactNode {
   if (!message.includes('<')) return whitespace || message.trim() !== '' ? reveal(message) : null;
@@ -63,8 +54,8 @@ export function render(
   TAG.lastIndex = 0;
   for (let match = TAG.exec(message); match; match = TAG.exec(message)) {
     const [raw, closing, tag, selfClosing] = match as unknown as [string, string, string, string];
-    const slot = resolve(tag);
-    if (slot === undefined) continue;
+    const slot = props[`_${tag}`];
+    if (!isValidElement(slot)) continue;
     if (closing && stack.at(-1)?.tag !== tag) continue;
 
     pushText(message.slice(end, match.index));

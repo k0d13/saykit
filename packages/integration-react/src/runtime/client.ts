@@ -8,10 +8,10 @@ import {
   useMemo,
   useSyncExternalStore,
 } from 'react';
-import { createCatalogue, createStore, type Store, type View } from 'saykit';
+import { createView, type Store, type View } from 'saykit';
 
 const SayContext = createContext<View | null>(null);
-SayContext.displayName = 'SayContext';
+if (process.env.NODE_ENV !== 'production') SayContext.displayName = 'SayContext';
 
 /**
  * Where a provider takes its view from.
@@ -48,23 +48,21 @@ export function SayProvider({
   // Read out, so a fresh options literal per render does not rebuild the store
   const bidiIsolation = options?.bidiIsolation;
 
-  // One locale and no catalogue, wrapped in a store so `useSay` has one shape
-  const held = useMemo(() => {
-    if (store) return store;
+  // Memoised, as a new `subscribe` each render would resubscribe
+  const [subscribe, read] = useMemo(() => {
+    // Called on the store so a class-based `Store` keeps `this`
+    if (store)
+      return [(listener: () => void) => store.subscribe(listener), () => store.say] as const;
     if (locale === undefined || !messages)
       throw new Error("'SayProvider' must be given a store, or a locale and its messages");
-    return createStore(createCatalogue({ [locale]: messages }, { bidiIsolation }), locale);
+
+    // No store here, as importing `createStore` would ship it to every app
+    const say = createView(locale, messages, { bidiIsolation });
+    return [() => () => {}, () => say] as const;
   }, [store, locale, messages, bidiIsolation]);
 
-  // Called on the store so a class-based `Store` keeps `this`, and memoised to not resubscribe
-  const subscribe = useMemo(() => (listener: () => void) => held.subscribe(listener), [held]);
-
   // Here rather than in `useSay`, so a page of messages is one subscription
-  const say = useSyncExternalStore(
-    subscribe,
-    () => held.say,
-    () => held.say,
-  );
+  const say = useSyncExternalStore<View>(subscribe, read, read);
 
   return createElement(SayContext.Provider, { value: say }, children);
 }

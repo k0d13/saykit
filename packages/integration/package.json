@@ -30,6 +30,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
+      "production": "./dist/index.production.mjs",
       "default": "./dist/index.mjs"
     }
   },

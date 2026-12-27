@@ -1,4 +1,4 @@
-import { type ReactNode, isValidElement } from 'react';
+import { createElement, isValidElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render } from '#/components/renderer.js';
 
@@ -6,7 +6,9 @@ import { render } from '#/components/renderer.js';
 // Harmless on the web, but React Native throws on a string outside a text component
 
 function slots(record: Record<string, string>) {
-  return (tag: string) => record[tag];
+  return Object.fromEntries(
+    Object.entries(record).map(([tag, type]) => [`_${tag}`, createElement(type)]),
+  );
 }
 
 /** Map every slot to a plain wrapper so the tree is easy to inspect. */
@@ -78,9 +80,8 @@ describe('render: element resolution', () => {
     expect(strings(tree)).toEqual(['<script>alert(1)</script>']);
   });
 
-  it('resolves components from a function, leaving unresolved tags as text', () => {
-    const resolver = (tag: string) => (tag === '0' ? 'strong' : undefined);
-    const tree = render('<0>bold</0> <1>x</1>', resolver);
+  it('leaves a tag whose value is not an element as text', () => {
+    const tree = render('<0>bold</0> <1>x</1>', { ...slots({ 0: 'strong' }), _1: 'em' });
     expect(types(tree)).toEqual(['strong']);
     expect(strings(tree)).toEqual(['bold', ' <1>x</1>']);
   });

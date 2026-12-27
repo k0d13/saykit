@@ -1,5 +1,5 @@
 import { inspect } from 'node:util';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCatalogue, createView, Kind, type Message, type View } from './index.js';
 
 type Locale = 'en' | 'fr';
@@ -190,6 +190,26 @@ describe('View immutability', () => {
     expect(createView('en', {}).call({ id: 'constructor' })).toBe('constructor');
     expect(createView('en', {}).call({ id: 'constructor', message: 'Hi' })).toBe('Hi');
     warn.mockRestore();
+  });
+});
+
+describe('the production build', () => {
+  afterEach(() => {
+    vi.doUnmock('./build.js');
+    vi.resetModules();
+  });
+
+  it('formats the same, and still throws when a macro survives to runtime', async () => {
+    vi.resetModules();
+    vi.doMock('./build.js', () => ({ PRODUCTION: true }));
+    const production = await import('./index.js');
+    const say = production.createCatalogue(messages).locale('en');
+    expect(say.messages).toBe(messages.en);
+    expect(say.call({ id: 'items', _count: 5 })).toBe('5 items');
+    expect(() => (say as unknown as (s: TemplateStringsArray) => string)`Hello`).toThrow(
+      "'say' is a macro",
+    );
+    expect(() => say.plural(1, { other: '#' })).toThrow(TypeError);
   });
 });
 

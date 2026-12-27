@@ -136,6 +136,27 @@ describe('compileMessage', () => {
   });
 });
 
+describe('formatters', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('constructs one per locale and options, however many messages need it', () => {
+    // Constructing an `Intl` object is slow, so it must be shared
+    const make = vi.spyOn(Intl, 'NumberFormat');
+    const percent: Message = [Kind.Number, '_n', { style: 'percent', minimumFractionDigits: 3 }];
+    for (const message of [percent, [...percent] as Message, ['a ', [...percent] as Message]])
+      format(message, { _n: 0.5 }, 'en-NZ');
+    expect(make).toHaveBeenCalledTimes(1);
+    format(percent, { _n: 0.5 }, 'en-IE');
+    expect(make).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the cardinal and ordinal rules apart', () => {
+    const cases = { two: 'two', other: 'other' };
+    expect(format([Kind.Plural, '_n', cases], { _n: 2 })).toBe('other');
+    expect(format([Kind.Ordinal, '_n', cases], { _n: 2 })).toBe('two');
+  });
+});
+
 describe('formatting errors', () => {
   afterEach(() => vi.restoreAllMocks());
 
