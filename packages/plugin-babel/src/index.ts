@@ -10,7 +10,8 @@ declare module '@babel/core' {
 /**
  * Rewrite `say` call sites into the descriptors the runtime formats.
  *
- * Catalogues load as the plain `.js` modules the CLI compiles, so nothing is intercepted.
+ * Babel takes no source map from a parser, so this relies on the transform keeping every line
+ * where it was. Catalogues load as the plain `.js` modules the CLI compiles, so nothing is intercepted.
  */
 export default function sayKitPlugin(_api: ConfigAPI): PluginObj {
   const config = loadConfig();
@@ -24,7 +25,7 @@ export default function sayKitPlugin(_api: ConfigAPI): PluginObj {
       const id = opts.sourceFileName;
       if (!id || id.includes('node_modules')) return parse(code, opts);
 
-      return parse(config.transform(code, id) ?? code, opts);
+      return parse(config.transform(code, id)?.code ?? code, opts);
     },
   };
 }

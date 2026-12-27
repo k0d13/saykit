@@ -1,4 +1,5 @@
 import * as t from '@babel/types';
+import type { TransformOptions } from '@saykit/config';
 import {
   ArgumentMessage,
   ChoiceMessage,
@@ -18,23 +19,28 @@ export function isLoneArgument(message: CompositeMessage) {
 }
 
 /**
- * The call's lookup property: a catalogue id, or the compiled message when nothing was extracted.
+ * What the call looks its message up by: a catalogue id, or the compiled message when nothing was
+ * extracted. In development both, as a message just written is not in the catalogue yet.
  */
-export function generateDescriptorProperty(message: CompositeMessage) {
-  if (isLoneArgument(message))
-    return t.objectProperty(
-      t.identifier('message'),
-      t.valueToNode(compileMessage(message.toICUString())),
-    );
-  const id = message.descriptor.id ?? message.toHashString();
-  return t.objectProperty(t.identifier('id'), t.stringLiteral(id));
+export function generateDescriptor(
+  message: CompositeMessage,
+  { development = false }: TransformOptions = {},
+) {
+  const descriptor: { id?: t.Expression; message?: t.Expression } = {};
+  const lone = isLoneArgument(message);
+  if (!lone) descriptor.id = t.stringLiteral(message.descriptor.id ?? message.toHashString());
+  if (lone || development)
+    descriptor.message = t.valueToNode(compileMessage(message.toICUString()));
+  return descriptor;
 }
 
-export function generateSayCallExpression(message: CompositeMessage) {
+export function generateSayCallExpression(message: CompositeMessage, options?: TransformOptions) {
   const children = collectPlaceholders(message.children);
 
   const properties = t.objectExpression([
-    generateDescriptorProperty(message),
+    ...Object.entries(generateDescriptor(message, options)).map(([key, value]) =>
+      t.objectProperty(t.identifier(key), value),
+    ),
     // A repeated identifier is still one property. The `_` prefix keeps numbered names valid and
     // stops an argument named `id` displacing the descriptor's own; the runtime strips one `_`
     ...[...children].map(([ident, expr]) => t.objectProperty(t.identifier(`_${ident}`), expr)),

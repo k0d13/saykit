@@ -1,7 +1,9 @@
+import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import { describe, expect, it } from 'vitest';
 import createJsTransformer from './index.js';
 
 const transformer = createJsTransformer();
+const transform = (code: string, id: string) => transformer.transform(code, id).code;
 
 describe('createJsTransformer.match', () => {
   it('matches JavaScript and TypeScript extensions', () => {
@@ -181,14 +183,14 @@ describe('translator comments', () => {
 
 describe('createJsTransformer.transform', () => {
   it('rewrites a tagged template into a `.call`', () => {
-    const output = transformer.transform('const greeting = say`Hello, ${name}!`;', 'file.ts');
+    const output = transform('const greeting = say`Hello, ${name}!`;', 'file.ts');
     expect(output).toContain('say.call(');
     expect(output).toContain('_name: name');
     expect(output).not.toContain('say`');
   });
 
   it('keeps a value named `id` from displacing the message id', () => {
-    const output = transformer.transform('const g = say`Hi ${id}`;', 'file.ts');
+    const output = transform('const g = say`Hi ${id}`;', 'file.ts');
     // Both are properties of one object, so without the prefix the value would
     // win and the descriptor would no longer name a message
     expect(output).toMatch(/id: "[^"]+"/);
@@ -196,19 +198,16 @@ describe('createJsTransformer.transform', () => {
   });
 
   it('compiles a named placeholder without its wrapper', () => {
-    const output = transformer.transform(
-      'const t = say`Total: ${{ cartTotal: getTotal() }}`;',
-      'file.ts',
-    );
+    const output = transform('const t = say`Total: ${{ cartTotal: getTotal() }}`;', 'file.ts');
     expect(output).toContain('_cartTotal: getTotal()');
     // The single-key object that named it is gone, not nested inside the call
     expect(output).not.toContain('{ cartTotal:');
   });
 
   it('throws for a name that is not a valid identifier', () => {
-    expect(() =>
-      transformer.transform("const t = say`${{ 'cart total': x }}`;", 'file.ts'),
-    ).toThrow("Invalid placeholder name 'cart total'");
+    expect(() => transform("const t = say`${{ 'cart total': x }}`;", 'file.ts')).toThrow(
+      "Invalid placeholder name 'cart total'",
+    );
   });
 
   // A lone formatted value has nothing a translator could change, so it is
@@ -216,7 +215,7 @@ describe('createJsTransformer.transform', () => {
   it('compiles a lone argument to its message rather than an id', () => {
     const code = 'const d = say.date(at, { style: "::yMMM" });';
     expect(transformer.extract(code, 'file.ts')).toEqual([]);
-    const output = transformer.transform(code, 'file.ts');
+    const output = transform(code, 'file.ts');
     expect(output).toContain('message: [2, "_at"');
     expect(output).toContain('_at: at');
     expect(output).not.toMatch(/\bid:/);
@@ -227,7 +226,7 @@ describe('createJsTransformer.transform', () => {
   });
 
   it('leaves code without messages untouched', () => {
-    const output = transformer.transform('const x = 1 + 2;', 'file.ts');
+    const output = transform('const x = 1 + 2;', 'file.ts');
     expect(output).toContain('1 + 2');
     expect(output).not.toContain('.call(');
   });
@@ -238,14 +237,14 @@ describe('duplicate placeholder names', () => {
     const [message] = transformer.extract('const t = say`${name} and ${name}`;', 'file.ts');
     expect(message!.message).toBe('{name} and {name}');
     // One name is one value, so the repeat compiles to a single property
-    const output = transformer.transform('const t = say`${name} and ${name}`;', 'file.ts');
+    const output = transform('const t = say`${name} and ${name}`;', 'file.ts');
     expect(output.match(/_name:/g)).toHaveLength(1);
   });
 
   it('allows two named placeholders that name the same expression', () => {
     const code = 'const t = say`${{ name: author.name }} and ${{ name: author.name }}`;';
     expect(transformer.extract(code, 'file.ts')[0]!.message).toBe('{name} and {name}');
-    expect(transformer.transform(code, 'file.ts').match(/_name:/g)).toHaveLength(1);
+    expect(transform(code, 'file.ts').match(/_name:/g)).toHaveLength(1);
   });
 
   it('rejects one name given to two different expressions', () => {
@@ -260,9 +259,9 @@ describe('duplicate placeholder names', () => {
   });
 
   it('rejects a name that collides with a variable interpolated directly', () => {
-    expect(() =>
-      transformer.transform('const t = say`${name} ${{ name: author.name }}`;', 'file.ts'),
-    ).toThrow("Duplicate placeholder name 'name'");
+    expect(() => transform('const t = say`${name} ${{ name: author.name }}`;', 'file.ts')).toThrow(
+      "Duplicate placeholder name 'name'",
+    );
   });
 
   it('compares a choice selector against the values around it', () => {
@@ -272,5 +271,47 @@ describe('duplicate placeholder names', () => {
         'file.ts',
       ),
     ).toThrow("Duplicate placeholder name 'count'");
+  });
+});
+
+describe('source maps', () => {
+  const code = 'const a = 1;\nexport const greet = (name) => say`Hello, ${name}!` + fail(name);\n';
+
+  /** Where the generated position of `text` came from. */
+  function original(text: string) {
+    const { code: output, map } = transformer.transform(code, 'src\\file.ts');
+    const line = output.split('\n').findIndex((l) => l.includes(text));
+    const column = output.split('\n')[line]!.indexOf(text);
+    return originalPositionFor(new TraceMap(map as never), { line: line + 1, column });
+  }
+
+  it('maps the code around a macro, and the macro itself', () => {
+    const line = code.split('\n')[1]!;
+    expect(original('fail(')).toMatchObject({ line: 2, column: line.indexOf('fail(') });
+    expect(original('say.call')).toMatchObject({ line: 2, column: line.indexOf('say`') });
+  });
+
+  it('names the source with forward slashes, and holds its content', () => {
+    const { map } = transformer.transform(code, 'src\\file.ts');
+    expect(map).toMatchObject({ sources: ['src/file.ts'], sourcesContent: [code] });
+  });
+
+  it('gives no map for a file left untouched', () => {
+    expect(transformer.transform('say(1)', 'file.ts')).toEqual({ code: 'say(1)' });
+  });
+});
+
+describe('development', () => {
+  const develop = (code: string) =>
+    transformer.transform(code, 'file.ts', { development: true }).code;
+
+  it('carries the compiled message beside its id', () => {
+    const output = develop('const x = say`Hello, ${name}!`;');
+    expect(output).toMatch(/id: "[^"]+"/);
+    expect(output).toContain('message: ["Hello, ", [0, "_name"], "!"]');
+  });
+
+  it('carries only an id otherwise', () => {
+    expect(transform('const x = say`Hello, ${name}!`;', 'file.ts')).not.toContain('message:');
   });
 });

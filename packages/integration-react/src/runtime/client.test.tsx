@@ -4,8 +4,9 @@ import { act, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createCatalogue, createStore, Kind, type Store, type View } from 'saykit';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { SayProvider, useSay } from '#/runtime/client.js';
+import { Say } from '#/runtime/index.js';
 
 function Consumer() {
   const say = useSay();
@@ -147,5 +148,59 @@ describe('SayProvider / useSay', () => {
     expect(() => renderToStaticMarkup(createElement(Consumer))).toThrow(
       "'useSay' must be used within a 'SayProvider'",
     );
+  });
+});
+
+describe('Say across renders', () => {
+  afterEach(() => {
+    delete (globalThis as { GET_SAY?: unknown }).GET_SAY;
+  });
+
+  function setup() {
+    // Injected by the build in the published package
+    (globalThis as { GET_SAY?: unknown }).GET_SAY = useSay;
+    const messages: View.Messages = { search: 'Search <0/> or <1>go <2>back</2></1>' };
+    const Message = Say as unknown as (props: Record<string, unknown>) => React.ReactElement;
+    return (values: Record<string, unknown>) => (
+      <SayProvider locale="en" messages={messages}>
+        <Message id="search" {...values} />
+      </SayProvider>
+    );
+  }
+
+  const slots = () => ({ _0: <input />, _1: <a href="/" />, _2: <b /> });
+
+  it('keeps an element mounted, with what was typed into it', () => {
+    const tree = setup();
+    const { container, rerender } = render(tree(slots()));
+    const input = container.querySelector('input')!;
+    const nested = container.querySelector('b')!;
+    input.value = 'typed';
+    input.focus();
+
+    rerender(tree(slots()));
+    expect(container.querySelector('input')).toBe(input);
+    expect(container.querySelector('b')).toBe(nested);
+    expect(input.value).toBe('typed');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('updates the props of an element it keeps', () => {
+    const tree = setup();
+    const { container, rerender } = render(tree(slots()));
+    const link = container.querySelector('a')!;
+
+    rerender(tree({ ...slots(), _1: <a href="/next" /> }));
+    expect(container.querySelector('a')).toBe(link);
+    expect(link.getAttribute('href')).toBe('/next');
+  });
+
+  it('remounts an element whose own key changed', () => {
+    const tree = setup();
+    const { container, rerender } = render(tree({ ...slots(), _0: <input key="a" /> }));
+    const input = container.querySelector('input');
+
+    rerender(tree({ ...slots(), _0: <input key="b" /> }));
+    expect(container.querySelector('input')).not.toBe(input);
   });
 });

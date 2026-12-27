@@ -11,6 +11,12 @@ import { createUnplugin } from 'unplugin';
 export default createUnplugin<undefined, false>((_options?: never) => {
   const config = loadConfig();
 
+  // Webpack and Rspack go by their `mode`, which need not match `NODE_ENV`
+  let development: boolean | undefined;
+  function readMode(compiler: { options: { mode?: string } }) {
+    if (compiler.options.mode) development = compiler.options.mode === 'development';
+  }
+
   return {
     name: 'saykit',
     enforce: 'pre',
@@ -32,7 +38,14 @@ export default createUnplugin<undefined, false>((_options?: never) => {
 
     transform: {
       filter: { id: { exclude: /node_modules/ } },
-      handler: (code, id) => config.transform(code, id) ?? code,
+      handler(code, id) {
+        const result = config.transform(code, id, { development });
+        // Nothing for an untouched file, or the bundler would expect a source map for it
+        return result && result.code !== code ? result : undefined;
+      },
     },
+
+    webpack: readMode,
+    rspack: readMode,
   };
 });

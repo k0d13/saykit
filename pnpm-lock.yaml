@@ -712,6 +712,9 @@ importers:
       '@babel/core':
         specifier: ^7.29.20
         version: 7.29.20(supports-color@10.2.2)
+      '@jridgewell/trace-mapping':
+        specifier: ^0.3.31
+        version: 0.3.31
       '@types/babel__core':
         specifier: ^7.20.5
         version: 7.20.5

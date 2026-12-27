@@ -1,10 +1,21 @@
 import { dirname, relative, resolve } from 'node:path';
 import picomatch from 'picomatch';
-import type { Formatter, Message, ParsedConfig, Transformer } from './schema.js';
+import type {
+  Formatter,
+  Message,
+  ParsedConfig,
+  Transformer,
+  TransformOptions,
+  TransformResult,
+} from './schema.js';
 
 /** A path as a forward-slash id relative to `root`, the form every glob is matched against. */
 export function toId(root: string, path: string) {
   return relative(root, resolve(root, path.replace(/\?.*$/, ''))).replaceAll('\\', '/');
+}
+
+export interface MergedTransformer extends Transformer {
+  transform(code: string, id: string, options?: TransformOptions): TransformResult;
 }
 
 export interface Bucket {
@@ -14,7 +25,7 @@ export interface Bucket {
   readonly output: string;
   readonly formatter: Formatter;
   /** Every transformer of the bucket merged into one */
-  readonly transformer: Transformer;
+  readonly transformer: MergedTransformer;
   /** Messages declared in the config, with no call site to extract them from */
   readonly messages: Message[];
   includes(file: string): boolean;
@@ -34,6 +45,25 @@ export interface Resolved {
   fallbackChain(locale: string): string[];
 }
 
+/** Run every transformer that handles the file, each over what the last one wrote. */
+function transformWith(
+  transformers: Transformer[],
+  code: string,
+  id: string,
+  options?: TransformOptions,
+) {
+  let result: TransformResult = { code };
+  for (const transformer of transformers) {
+    if (!transformer.match(id)) continue;
+    const output = transformer.transform(result.code, id, options);
+    const next = typeof output === 'string' ? { code: output } : output;
+    if (next.code === result.code) continue;
+    // A second map leads back to the first one's output rather than the source, so keep neither
+    result = result.code === code ? next : { code: next.code };
+  }
+  return result;
+}
+
 function resolveBucket(root: string, input: ParsedConfig['buckets'][number]): Bucket {
   const { include, output, formatter } = input;
   const exclude = input.exclude ?? [];
@@ -51,8 +81,7 @@ function resolveBucket(root: string, input: ParsedConfig['buckets'][number]): Bu
     transformer: {
       match: (id) => transformers.some((t) => t.match(id)),
       extract: (code, id) => transformers.flatMap((t) => (t.match(id) ? t.extract(code, id) : [])),
-      transform: (code, id) =>
-        transformers.reduce((acc, t) => (t.match(id) ? t.transform(acc, id) : acc), code),
+      transform: (code, id, options) => transformWith(transformers, code, id, options),
     },
     messages: Object.entries(input.messages ?? {}).map(([id, declared]): Message => {
       const entry = typeof declared === 'string' ? { message: declared } : declared;

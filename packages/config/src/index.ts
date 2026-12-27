@@ -10,7 +10,10 @@ import type {
   DeclaredMessage,
   Formatter,
   Message,
+  SourceMap,
   Transformer,
+  TransformOptions,
+  TransformResult,
 } from './config/schema.js';
 import { extract } from './extract.js';
 import { transform } from './transform.js';
@@ -29,8 +32,11 @@ export interface SayKitConfig extends Omit<Resolved, 'fallbackChain'> {
   check(options?: CheckOptions): Promise<CheckResult[]>;
   /** Prune non-source locales against the source locale */
   clean(): CleanResult[];
-  /** Transform a file's code, or `undefined` when no bucket includes it */
-  transform(code: string, file: string): string | undefined;
+  /**
+   * Transform a file's code, or `undefined` when no bucket includes it. `development` defaults to
+   * whether `NODE_ENV` is `development` or `test`
+   */
+  transform(code: string, file: string, options?: TransformOptions): TransformResult | undefined;
 }
 
 /** A typed identity: validation happens in {@link loadConfig}, so a config needs no wrapper. */
@@ -52,7 +58,7 @@ export function loadConfig(options: { cwd?: string } = {}): SayKitConfig {
     extract: (extractOptions) => extract(config, extractOptions),
     check: (checkOptions) => check(config, checkOptions),
     clean: () => clean(config),
-    transform: (code, file) => transform(config, code, file),
+    transform: (code, file, transformOptions) => transform(config, code, file, transformOptions),
   };
 }
 
@@ -60,4 +66,14 @@ export { messageKey };
 export type { CheckOptions, CheckResult } from './check.js';
 export type { CleanResult } from './clean.js';
 export type { CompiledModule } from './compile.js';
-export type { Bucket, ConfigInput, DeclaredMessage, Formatter, Message, Transformer };
+export type {
+  Bucket,
+  ConfigInput,
+  DeclaredMessage,
+  Formatter,
+  Message,
+  SourceMap,
+  Transformer,
+  TransformOptions,
+  TransformResult,
+};

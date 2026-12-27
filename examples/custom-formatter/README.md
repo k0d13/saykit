@@ -50,7 +50,7 @@ after a copy change does not wipe the other locales.
 interface Transformer {
   match(id: string): boolean;
   extract(code: string, id: string): Message[];
-  transform(code: string, id: string): string;
+  transform(code: string, id: string): string | { code: string; map?: SourceMap };
 }
 ```
 

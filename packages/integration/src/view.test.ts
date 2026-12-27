@@ -1,5 +1,5 @@
 import { inspect } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createCatalogue, createView, Kind, type Message, type View } from './index.js';
 
 type Locale = 'en' | 'fr';
@@ -60,8 +60,21 @@ describe('View#call', () => {
     expect(say.call({ id: 'items', _count: 5 })).toBe('5 items');
   });
 
-  it('names the locale when the message id is not found', () => {
-    expect(() => say.call({ id: 'missing' })).toThrow("No message for missing in locale 'en'");
+  it('writes the id when it has no message, warning once', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(say.call({ id: 'missing' })).toBe('missing');
+    expect(say.call({ id: 'missing' })).toBe('missing');
+    expect(warn.mock.calls).toEqual([["saykit: no message for missing in locale 'en'"]]);
+    warn.mockRestore();
+  });
+
+  it('formats the message beside an id that is not in the catalogue yet', () => {
+    const message: Message = ['New ', [Kind.Value, '_name']];
+    expect(say.call({ id: 'fresh', message, _name: 'Ada' })).toBe('New Ada');
+  });
+
+  it('prefers the catalogue to the message beside an id', () => {
+    expect(make().locale('fr').call({ id: 'greeting', message: 'Hello' })).toBe('Bonjour');
   });
 
   it('formats a message carried in place of an id', () => {
@@ -153,7 +166,10 @@ describe('View immutability', () => {
   });
 
   it('finds no message on the prototype', () => {
-    expect(() => createView('en', {}).call({ id: 'constructor' })).toThrow(/No message/);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(createView('en', {}).call({ id: 'constructor' })).toBe('constructor');
+    expect(createView('en', {}).call({ id: 'constructor', message: 'Hi' })).toBe('Hi');
+    warn.mockRestore();
   });
 });
 

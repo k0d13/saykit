@@ -24,7 +24,8 @@ export namespace View {
 
   /**
    * What the transform compiles a message down to: its extracted id, or the compiled message
-   * itself when there was nothing to extract. Values sit behind one underscore each.
+   * itself when there was nothing to extract. In development it carries both, so a message shows
+   * its source text until it is extracted. Values sit behind one underscore each.
    */
   export type Descriptor = ({ id: string } | { message: Message }) & {
     [match: string | number]: unknown;
@@ -103,9 +104,11 @@ export interface View<Locale extends string = string> {
    * A message with nothing to translate, such as a lone `say.date(x)`, is never extracted:
    * the transform writes the compiled message into the call instead of an id.
    *
+   * An id with no message here formats the message beside it, or failing that is written as given
+   * with a warning: a missing translation never takes a page down.
+   *
    * @param descriptor Descriptor to format
    * @returns The formatted message
-   * @throws If the id has no message
    */
   call(descriptor: View.Descriptor): string;
 
@@ -282,19 +285,25 @@ export function createView<Locale extends string>(
   const compiled = new Map<string, (values: Message.Values) => string>();
 
   function call(descriptor: View.Descriptor) {
-    // Inline messages are a fresh literal per call, so they are not cached.
     // Asserted because the index signature keeps `in` from narrowing
-    const { id, message } = descriptor as { id: string; message?: Message };
-    if (message !== undefined) return compileMessage(message, locale, ownOptions)(descriptor);
+    const { id, message } = descriptor as { id?: string; message?: Message };
 
-    let format = compiled.get(id);
+    // Inline messages are a fresh literal per call, so they are not cached.
+    // Own keys only, so an id like `constructor` is not found on the prototype
+    if (message !== undefined && (id === undefined || !Object.hasOwn(own, id)))
+      return compileMessage(message, locale, ownOptions)(descriptor);
+
+    const key = String(id);
+    let format = compiled.get(key);
 
     if (!format) {
-      // Own keys only, so an id like `constructor` is not found on the prototype
-      const message = Object.hasOwn(own, id) ? own[id] : undefined;
-      if (message === undefined) throw new Error(`No message for ${id} in locale '${locale}'`);
-
-      compiled.set(id, (format = compileMessage(message, locale, ownOptions)));
+      let found = Object.hasOwn(own, key) ? own[key] : undefined;
+      if (found === undefined) {
+        // Cached like any other message, so this warns once
+        console.warn(`saykit: no message for ${key} in locale '${locale}'`);
+        found = key;
+      }
+      compiled.set(key, (format = compileMessage(found, locale, ownOptions)));
     }
 
     return format(descriptor);

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { project } from '../fixture.js';
 import { defineConfig } from '../index.js';
 
@@ -87,23 +87,57 @@ describe('bucket', () => {
     expect(transformer.match('a.css')).toBe(false);
     expect(transformer.extract('code', 'a.ts')).toMatchObject([{ message: 'from-ts:a.ts' }]);
     expect(transformer.extract('code', 'a.css')).toEqual([]);
-    expect(transformer.transform('code', 'a.ts')).toBe('code/ts');
-    expect(transformer.transform('code', 'a.css')).toBe('code');
+    expect(transformer.transform('code', 'a.ts')).toEqual({ code: 'code/ts' });
+    expect(transformer.transform('code', 'a.css')).toEqual({ code: 'code' });
   });
 });
 
 describe('transform', () => {
+  const mapped = (suffix: string) => `{
+    match: () => true,
+    extract: () => [],
+    transform: (code, id, options) => ({ code: code + '/${suffix}', map: { options } }),
+  }`;
+
+  it('passes a source map on, but not one that a later transformer made stale', () => {
+    const one = project({ bucket: `{ transformer: ${mapped('a')} }` }).config;
+    expect(one.transform('x', 'src/app.ts')).toMatchObject({ code: 'x/a', map: {} });
+
+    const two = project({ bucket: `{ transformer: [${mapped('a')}, ${mapped('b')}] }` }).config;
+    expect(two.transform('x', 'src/app.ts')).toEqual({ code: 'x/a/b' });
+  });
+
+  it('reads development from NODE_ENV unless told', () => {
+    const { config } = project({ bucket: `{ transformer: ${mapped('a')} }` });
+    const development = (options?: { development: boolean }) =>
+      (config.transform('x', 'src/app.ts', options)!.map as never as { options: unknown }).options;
+
+    for (const [env, expected] of [
+      ['development', true],
+      ['test', true],
+      ['production', false],
+      ['', false],
+    ] as const) {
+      vi.stubEnv('NODE_ENV', env);
+      expect(development()).toEqual({ development: expected });
+    }
+    expect(development({ development: true })).toEqual({ development: true });
+    vi.unstubAllEnvs();
+  });
+
   it('transforms a file a bucket includes, by absolute or root-relative path', () => {
     const { config, dir } = project();
     const file = join(dir, 'src', 'app.ts');
 
-    expect(config.transform('x', file)).toBe(`x/${file}`);
-    expect(config.transform('x', 'src/app.ts')).toBe(`x/${file}`);
+    expect(config.transform('x', file)).toEqual({ code: `x/${file}` });
+    expect(config.transform('x', 'src/app.ts')).toEqual({ code: `x/${file}` });
   });
 
   it('strips a query before matching and before handing the id on', () => {
     const { config, dir } = project();
-    expect(config.transform('x', 'src/app.ts?macro')).toBe(`x/${join(dir, 'src', 'app.ts')}`);
+    expect(config.transform('x', 'src/app.ts?macro')).toEqual({
+      code: `x/${join(dir, 'src', 'app.ts')}`,
+    });
   });
 
   it('gives undefined when no bucket includes the file', () => {

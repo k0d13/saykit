@@ -17,7 +17,7 @@ The built-in `@saykit/transform-js` and `@saykit/transform-jsx` cover JavaScript
 import { TypeTable } from 'fumadocs-ui/components/type-table';
 
 ```ts
-import type { Transformer } from '@saykit/config';
+import type { Transformer, TransformOptions, TransformResult } from '@saykit/config';
 
 const transformer: Transformer = {
   match(id: string): boolean {
@@ -26,7 +26,7 @@ const transformer: Transformer = {
   extract(code: string, id: string): Message[] {
     /* ... */
   },
-  transform(code: string, id: string): string {
+  transform(code: string, id: string, options?: TransformOptions): string | TransformResult {
     /* ... */
   },
 };
@@ -48,8 +48,8 @@ const transformer: Transformer = {
     },
     transform: {
       description:
-        'Rewrite macros in the source into runtime calls. Must be synchronous. Used by the build-tool plugin at build time.',
-      type: '(code: string, id: string) => string',
+        'Rewrite macros in the source into runtime calls. Must be synchronous. Used by the build-tool plugin at build time. Return the code, or `{ code, map }` to give the bundler a source map.',
+      type: '(code: string, id: string, options?: { development?: boolean }) => string | { code: string; map?: SourceMap }',
       required: true,
     },
   }}
@@ -69,6 +69,8 @@ For reference, the JS transformer:
    The built-in transformers emit each value behind an underscore (`_name`) to keep it out of the
    descriptor's namespace, but that is a convention of theirs, not a requirement, `call` passes
    unprefixed keys through unchanged.
+   With `options.development` the call also carries the compiled `message`, so a string shows its
+   source text before it has been extracted.
 
 The JSX transformer does the same plus a `JSXElement` visitor for `<Say>` components.
 
@@ -130,7 +132,7 @@ export default function vue(): Transformer {
 The hard parts are usually:
 
 - **synchronous parsing**, both `extract` and `transform` are sync, by contract
-- **source maps**, if you stitch a custom format back together, source map fidelity matters
+- **source maps**, return `{ code, map }` so errors point at the original file; a bare string leaves the bundler without one
 - **placeholder names**, pull them out of identifier nodes when you can, fall back to positional
 
 ## The `extract` &harr; `transform` contract

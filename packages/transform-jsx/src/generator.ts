@@ -1,19 +1,19 @@
 import * as t from '@babel/types';
+import type { TransformOptions } from '@saykit/config';
 import type { CompositeMessage } from '@saykit/config/messages';
-import { collectPlaceholders, generateDescriptorProperty } from '@saykit/transform-js/generator';
+import { collectPlaceholders, generateDescriptor } from '@saykit/transform-js/generator';
 
-export function generateSayJSXElement(message: CompositeMessage) {
+export function generateSayJSXElement(message: CompositeMessage, options?: TransformOptions) {
   const children = collectPlaceholders(message.children);
 
-  // The same lookup a call makes, as a prop
-  const descriptor = generateDescriptorProperty(message);
+  // The same lookup a call makes, as props
+  const { id, message: fallback } = generateDescriptor(message, options);
   const attributes = [
-    t.jsxAttribute(
-      t.jsxIdentifier((descriptor.key as t.Identifier).name),
-      t.isStringLiteral(descriptor.value)
-        ? descriptor.value
-        : t.jsxExpressionContainer(descriptor.value as t.Expression),
-    ),
+    ...(id ? [t.jsxAttribute(t.jsxIdentifier('id'), id as t.StringLiteral)] : []),
+    // Always an expression, as a JSX string has no escapes for the quotes a message may hold
+    ...(fallback
+      ? [t.jsxAttribute(t.jsxIdentifier('message'), t.jsxExpressionContainer(fallback))]
+      : []),
     ...(message.whitespace === undefined
       ? []
       : [

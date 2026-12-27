@@ -31,7 +31,7 @@ const { default: unplugin } = await import('./index.js');
 const plugin = unplugin.raw(undefined, { framework: 'rollup' } as never) as unknown as {
   buildStart: (this: { addWatchFile: (path: string) => void }) => void;
   watchChange: (id: string) => void;
-  transform: { handler: (code: string, id: string) => string };
+  transform: { handler: (code: string, id: string) => unknown };
 };
 
 function write(locale: string, content: unknown) {
@@ -47,11 +47,14 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('unplugin transform', () => {
   it('transforms code for a matching bucket', () => {
-    expect(plugin.transform.handler('say`Hi`', join(dir, 'src/app.ts'))).toBe('SAY`Hi`');
+    expect(plugin.transform.handler('say`Hi`', join(dir, 'src/app.ts'))).toEqual({
+      code: 'SAY`Hi`',
+    });
   });
 
-  it('leaves code untouched when no bucket matches', () => {
-    expect(plugin.transform.handler('say`Hi`', join(dir, 'src/app.css'))).toBe('say`Hi`');
+  it('returns nothing for a file no bucket matches, or that nothing changed in', () => {
+    expect(plugin.transform.handler('say`Hi`', join(dir, 'src/app.css'))).toBeUndefined();
+    expect(plugin.transform.handler('const a = 1;', join(dir, 'src/app.ts'))).toBeUndefined();
   });
 });
 

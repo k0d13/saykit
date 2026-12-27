@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import createJsxTransformer from './index.js';
 
 const transformer = createJsxTransformer();
+const transform = (code: string, id: string) => transformer.transform(code, id).code;
 
 describe('createJsxTransformer.match', () => {
   it('matches JSX and TSX extensions', () => {
@@ -230,21 +231,18 @@ describe('translator comments', () => {
 
 describe('createJsxTransformer.transform', () => {
   it('rewrites a Say element into a self-closing Say with an id', () => {
-    const output = transformer.transform(
-      'const x = <Say id="greeting">Hello, {name}!</Say>;',
-      'file.tsx',
-    );
+    const output = transform('const x = <Say id="greeting">Hello, {name}!</Say>;', 'file.tsx');
     expect(output).toContain('id="greeting"');
     expect(output).toContain('_name={name}');
   });
 
   it('rewrites a tagged template into a `.call`', () => {
-    const output = transformer.transform('const x = say`Hello, ${name}!`;', 'file.tsx');
+    const output = transform('const x = say`Hello, ${name}!`;', 'file.tsx');
     expect(output).toContain('say.call(');
   });
 
   it('compiles a tagged element into a named prop without the say-tag attribute', () => {
-    const output = transformer.transform(
+    const output = transform(
       'const x = <Say>Click <a href="/x" say-tag="link">here</a></Say>;',
       'file.tsx',
     );
@@ -253,7 +251,7 @@ describe('createJsxTransformer.transform', () => {
   });
 
   it('compiles identical elements sharing a tag into a single prop', () => {
-    const output = transformer.transform(
+    const output = transform(
       'const x = <Say><b say-tag="bold">a</b> and <b say-tag="bold">c</b></Say>;',
       'file.tsx',
     );
@@ -261,10 +259,7 @@ describe('createJsxTransformer.transform', () => {
   });
 
   it('compiles a named interpolation into a prop without its wrapper', () => {
-    const output = transformer.transform(
-      'const x = <Say>Hi {{ who: user.name }}</Say>;',
-      'file.tsx',
-    );
+    const output = transform('const x = <Say>Hi {{ who: user.name }}</Say>;', 'file.tsx');
     expect(output).toContain('_who={user.name}');
     // The single-key object that named it is gone, not passed as a prop value
     expect(output).not.toContain('{ who:');
@@ -273,14 +268,14 @@ describe('createJsxTransformer.transform', () => {
   it('compiles a lone element to its message rather than an id', () => {
     const code = 'const x = <Say.Date _={{ scheduled_at: at }} style="::d" />;';
     expect(transformer.extract(code, 'file.tsx')).toEqual([]);
-    const output = transformer.transform(code, 'file.tsx');
+    const output = transform(code, 'file.tsx');
     expect(output).toContain('message={[2, "_scheduled_at"');
     expect(output).toContain('_scheduled_at={at}');
     expect(output).not.toContain('id=');
   });
 
   it('leaves code without messages untouched', () => {
-    const output = transformer.transform('const x = <div>plain</div>;', 'file.tsx');
+    const output = transform('const x = <div>plain</div>;', 'file.tsx');
     expect(output).toContain('<div>plain</div>');
   });
 });
@@ -289,7 +284,7 @@ describe('duplicate placeholder names', () => {
   it('allows the same value interpolated twice', () => {
     const [message] = transformer.extract('<Say>{name} and {name}</Say>', 'file.tsx');
     expect(message!.message).toBe('{name} and {name}');
-    const output = transformer.transform('<Say>{name} and {name}</Say>', 'file.tsx');
+    const output = transform('<Say>{name} and {name}</Say>', 'file.tsx');
     expect(output.match(/_name=/g)).toHaveLength(1);
   });
 
@@ -305,5 +300,22 @@ describe('duplicate placeholder names', () => {
     expect(() =>
       transformer.extract('<Say>{link} <a say-tag="link">here</a></Say>', 'file.tsx'),
     ).toThrow("Element tag 'link' collides with an argument of the same name");
+  });
+});
+
+describe('development', () => {
+  it('carries the compiled message beside its id, quotes and newlines intact', () => {
+    const code = `const x = <Say id="q">Say "hi" &amp; <b>{name}</b></Say>;`;
+    const output = transformer.transform(code, 'file.tsx', { development: true }).code;
+    expect(output).toContain('id="q"');
+    expect(output).toContain(String.raw`message={["Say \"hi\" & <0>", [0, "_name"], "</0>"]}`);
+  });
+});
+
+describe('a returned element on its own line', () => {
+  it('is still returned', () => {
+    const code = 'function A() {\n  return (\n\n    <Say>Hello</Say>\n  );\n}';
+    const output = transform(code, 'file.tsx');
+    expect(output).toMatch(/return\s*\(\s*<Say/);
   });
 });

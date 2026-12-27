@@ -1,10 +1,4 @@
-import {
-  cloneElement,
-  createElement,
-  isValidElement,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import type {
   DateTimeOptions,
   Disallow,
@@ -13,6 +7,7 @@ import type {
   NumberOptions,
   NumeralOptions,
   SelectOptions,
+  View,
 } from 'saykit';
 import { hideTags, Renderer } from '#/components/renderer.js';
 import {
@@ -55,14 +50,16 @@ export function Say(props: {
   );
 
   return createElement(Renderer, {
-    // Props stay underscore-prefixed, as compiled messages read them. `id` is last so a value named
-    // `id` cannot displace it
-    html: say.call(message === undefined ? { ...text, id: id! } : { ...text, message }),
+    // Props stay underscore-prefixed, as compiled messages read them
+    html: say.call({
+      ...text,
+      ...(id !== undefined && { id }),
+      ...(message !== undefined && { message }),
+    } as View.Descriptor),
     whitespace,
     components(tag: string) {
       const element = values[tag];
-      if (!isValidElement(element)) return undefined;
-      return (props) => cloneElement(element, { ...(element.props as object), ...props });
+      return isValidElement(element) ? element : undefined;
     },
   });
 }

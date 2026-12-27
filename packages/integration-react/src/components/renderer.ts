@@ -1,14 +1,15 @@
 import {
-  type ComponentType,
+  cloneElement,
   createElement,
   Fragment,
-  type PropsWithChildren,
+  isValidElement,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 
-type ComponentsMap = Record<string | number, string | ComponentType<PropsWithChildren>>;
-type ComponentResolver = (tag: string) => string | ComponentType<PropsWithChildren> | undefined;
-type ComponentsProp = ComponentsMap | ComponentResolver;
+type Slot = string | ReactElement;
+type ComponentResolver = (tag: string) => Slot | undefined;
+type ComponentsProp = Record<string | number, Slot> | ComponentResolver;
 
 const TAG = /<(\/?)(\w+)\s*(\/?)>/g;
 
@@ -42,6 +43,18 @@ export function Renderer({
 
   let nodeKey = 0;
 
+  /**
+   * Fill a slot. An element is cloned rather than wrapped in a component, since a component made
+   * during render is a new type each time, which React unmounts and mounts again.
+   */
+  function fill(slot: Slot, children: ReactNode[]) {
+    const position = nodeKey++;
+    if (!isValidElement(slot)) return createElement(slot, { key: position }, ...children);
+    // The author's own key still counts, as changing it is how they ask for a remount
+    const key = slot.key === null ? position : `${position}:${slot.key}`;
+    return cloneElement(slot, { key }, ...children);
+  }
+
   function parseNode(input: string) {
     const stack: {
       tag: string;
@@ -67,11 +80,11 @@ export function Renderer({
 
       if (closing) {
         const opener = stack.pop()!;
-        const element = createElement(opener.component, { key: nodeKey++ }, ...current);
+        const element = fill(opener.component, current);
         current = opener.siblings;
         current.push(element);
       } else if (selfClosing) {
-        current.push(createElement(component, { key: nodeKey++ }));
+        current.push(fill(component, []));
       } else {
         stack.push({ tag, raw, component, siblings: current });
         current = [];

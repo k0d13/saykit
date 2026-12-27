@@ -142,7 +142,7 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
     },
     transform: {
       description: 'Rewrite a file, lowering macros to runtime calls (synchronously).',
-      type: '(code: string, id: string) => string',
+      type: '(code: string, id: string, options?: { development?: boolean }) => string | { code: string; map?: SourceMap }',
       required: true,
     },
   }}
@@ -201,7 +201,7 @@ The config is loaded from where it sits, so its relative imports and `import.met
 - `watch()`, recompiles whenever a catalogue changes and returns a function that stops watching
 - `extract({ watch? })`, extracts from source, writes the source locale, adds missing locales and compiles; with `watch`, keeps going
 - `clean()`, prunes untranslated and stale entries from the other locales, as `saykit clean` does
-- `transform(code, file)`, runs the matching bucket's transformer, or returns `undefined` if no bucket includes the file. Accepts absolute or root-relative paths and ignores a `?query`
+- `transform(code, file, { development? })`, runs the matching bucket's transformer and returns `{ code, map? }`, or `undefined` if no bucket includes the file. Accepts absolute or root-relative paths and ignores a `?query`. `development` makes each call carry its message as well as its id, and defaults to whether `NODE_ENV` is `development` or `test`
 
 `compile`, `fileChanged` and `watch` return `CompiledModule`s: `{ bucket, locale, path, sources, count, written }`. `sources` lists the catalogue files read, most specific first, for a bundler's `addWatchFile`. Library calls only log errors; the CLI adds its own progress output.
 

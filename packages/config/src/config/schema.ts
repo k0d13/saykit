@@ -24,10 +24,32 @@ export const Formatter = z.object({
 });
 export type Formatter = z.infer<typeof Formatter>;
 
+/** A version 3 source map, back to the code the transformer was given. */
+export interface SourceMap {
+  version: number;
+  sources: string[];
+  sourcesContent?: (string | null)[];
+  names: string[];
+  mappings: string;
+  file?: string;
+}
+
+export interface TransformResult {
+  code: string;
+  /** Left out when the code was rewritten without tracking where it came from */
+  map?: SourceMap;
+}
+
+export interface TransformOptions {
+  /** Whether each call should also carry its message, to show before the message is extracted */
+  development?: boolean;
+}
+
 export const Transformer = z.object({
   match: fn<(id: string) => boolean>(),
   extract: fn<(code: string, id: string) => Message[]>(),
-  transform: fn<(code: string, id: string) => string>(),
+  transform:
+    fn<(code: string, id: string, options?: TransformOptions) => string | TransformResult>(),
 });
 export type Transformer = z.infer<typeof Transformer>;
 

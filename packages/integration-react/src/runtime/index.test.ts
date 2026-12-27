@@ -1,4 +1,4 @@
-import { createElement, isValidElement, type ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Renderer } from '#/components/renderer.js';
 import { Say } from '#/runtime/index.js';
@@ -51,10 +51,8 @@ describe('Say', () => {
     // Asserted exactly, so a leaked renderer prop fails
     expect(call).toHaveBeenCalledWith({ id: 'greet', _name: bold });
 
-    // A slot that maps to a valid element clones it; any other is left as text
-    const resolved = props.components('name') as (p: object) => ReactElement;
-    expect(typeof resolved).toBe('function');
-    expect(isValidElement(resolved({}))).toBe(true);
+    // A slot resolves to the element itself; anything else is left as text
+    expect(props.components('name')).toBe(bold);
     expect(props.components('missing')).toBeUndefined();
     // The message id is not a value, so nothing resolves for it as a tag
     expect(props.components('id')).toBeUndefined();
@@ -71,6 +69,14 @@ describe('Say', () => {
 
     expect((element.props as { html: string }).html).toBe('1,234');
     expect(call).toHaveBeenCalledWith({ message, _n: 1234 });
+  });
+
+  it('passes both when a message is the fallback for its id', () => {
+    const call = vi.fn(() => 'Hello');
+    globalThis.GET_SAY = () => ({ call });
+
+    (Say as (p: unknown) => ReactElement)({ id: 'greet', message: 'Hello' });
+    expect(call).toHaveBeenCalledWith({ id: 'greet', message: 'Hello' });
   });
 
   it('lets a value be named after one of Say’s own props', () => {
@@ -93,8 +99,8 @@ describe('Say', () => {
     // `whitespace` is taken by the renderer, while a value of that name passes through
     expect(call).toHaveBeenCalledWith({ id: 'greet', _id: bold, _whitespace: bold });
     expect(props.whitespace).toBe(false);
-    expect(typeof props.components('id')).toBe('function');
-    expect(typeof props.components('whitespace')).toBe('function');
+    expect(props.components('id')).toBe(bold);
+    expect(props.components('whitespace')).toBe(bold);
   });
 
   it('leaves a tag whose name starts with an underscore intact', () => {
@@ -108,7 +114,7 @@ describe('Say', () => {
     // One strip in the runtime and one in the resolver, each on its own copy:
     // `__link` reaches `say.call` untouched and resolves as `_link` for the tag
     expect(call).toHaveBeenCalledWith({ id: 'greet', __link: link });
-    expect(typeof props.components('_link')).toBe('function');
+    expect(props.components('_link')).toBe(link);
   });
 
   it('exposes Plural, Ordinal and Select macros that throw', () => {

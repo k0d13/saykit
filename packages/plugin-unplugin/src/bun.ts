@@ -17,13 +17,15 @@ export default function sayKitBunPlugin(options?: never): ReturnType<typeof unpl
 
       const config = loadConfig();
       config.compile();
+      // Source run directly rather than built, so it is only production when told so
+      const development = process.env.NODE_ENV !== 'production';
 
       // Bun's filter engine drops lookaheads containing `[\\/]`, so match node_modules loosely.
       // Synchronous, as an async load makes the module async and a later `require()` of it fails
       build.onLoad({ filter: /^(?!.*node_modules).*\.[cm]?[jt]sx?$/ }, ({ path }) => {
         const code = readFileSync(path, 'utf8');
         return {
-          contents: config.transform(code, path) ?? code,
+          contents: config.transform(code, path, { development })?.code ?? code,
           loader: path.match(/([jt]sx?)$/)![1] as 'js' | 'jsx' | 'ts' | 'tsx',
         };
       });

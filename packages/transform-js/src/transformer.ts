@@ -2,7 +2,7 @@ import { generate } from '@babel/generator';
 import * as parser from '@babel/parser';
 import traverse_, { type NodePath } from '@babel/traverse';
 import type * as t from '@babel/types';
-import type { Transformer } from '@saykit/config';
+import type { Transformer, TransformOptions, TransformResult } from '@saykit/config';
 import { assignSequenceIdentifiers, type CompositeMessage } from '@saykit/config/messages';
 import { isLoneArgument } from './generator.js';
 import { collectLeadingComments, isEquivalentPlaceholder } from './parser.js';
@@ -13,7 +13,7 @@ const traverse = ((traverse_ as any).default || traverse_) as typeof traverse_;
 export interface Macro<Node extends t.Node = any> {
   type: Node['type'] | 'Expression';
   parse(node: Node): CompositeMessage | null;
-  generate(message: CompositeMessage): t.Node;
+  generate(message: CompositeMessage, options?: TransformOptions): t.Node;
 }
 
 export interface TransformerOptions {
@@ -22,11 +22,15 @@ export interface TransformerOptions {
   macros: Macro[];
 }
 
+export interface BabelTransformer extends Transformer {
+  transform(code: string, id: string, options?: TransformOptions): TransformResult;
+}
+
 export function createTransformer({
   extensions,
   plugins,
   macros,
-}: TransformerOptions): Transformer {
+}: TransformerOptions): BabelTransformer {
   function parse(code: string, id: string) {
     return parser.parse(code, {
       sourceType: 'module',
@@ -89,19 +93,33 @@ export function createTransformer({
         }));
     },
 
-    transform(code, id) {
-      if (!mentionsSay(code)) return code;
+    transform(code, id, options) {
+      if (!mentionsSay(code)) return { code };
 
       const program = parse(code, id);
       let replaced = false;
       visit(program, (path, message, macro) => {
-        path.replaceWith(macro.generate(message));
+        const call = macro.generate(message, options);
+        // So an error thrown by the call maps to the macro
+        call.loc = path.node.loc;
+        path.replaceWith(call);
         replaced = true;
       });
 
       // Reprinting an untouched file is wasted work, and loses its formatting
-      if (!replaced) return code;
-      return generate(program, { retainLines: true, comments: true, compact: false }).code;
+      if (!replaced) return { code };
+      const output = generate(
+        program,
+        {
+          retainLines: true,
+          comments: true,
+          compact: false,
+          sourceMaps: true,
+          sourceFileName: id.replaceAll('\\', '/'),
+        },
+        code,
+      );
+      return { code: output.code, map: output.map ?? undefined };
     },
   };
 }
