@@ -1,0 +1,206 @@
+---
+title: Next.js
+description: Use SayKit with the Next.js App Router, in server and client components
+---
+
+SayKit runs in Next.js through one config wrapper. Server and client components share the same catalogue and the same `<Say>`.
+
+## Install
+
+```sh
+pnpm add saykit @saykit/react
+pnpm add -D @saykit/config @saykit/format-po @saykit/transform-js @saykit/transform-jsx babel-plugin-saykit
+```
+
+## Set up
+
+Wrap your Next.js config:
+
+```js title="next.config.mjs"
+import { withSayKit } from 'babel-plugin-saykit/next';
+
+export default withSayKit({
+  // your Next.js config
+});
+```
+
+That is all the build needs, with Turbopack or webpack. There is no Babel config, so Next.js keeps compiling with SWC.
+
+Then list your locales and source files:
+
+```ts title="saykit.config.ts"
+import { defineConfig } from '@saykit/config';
+import po from '@saykit/format-po';
+import js from '@saykit/transform-js';
+import jsx from '@saykit/transform-jsx';
+
+export default defineConfig({
+  locales: ['en', 'fr'],
+  buckets: [
+    {
+      include: ['src/**/*.{ts,tsx}'],
+      output: 'src/locales/{locale}.{extension}',
+      formatter: po(),
+      transformer: [js(), jsx()],
+    },
+  ],
+});
+```
+
+<Callout type="info">Turbopack needs Next.js 16 or later. On Next.js 15, use webpack.</Callout>
+
+## Add the locale to your routes
+
+Create the catalogue, and bind `withSay` to it:
+
+```ts title="src/i18n.ts"
+import { createWithSay } from '@saykit/react/server';
+import { createCatalogue } from 'saykit';
+import en from './locales/en.js';
+import fr from './locales/fr.js';
+
+export const catalogue = createCatalogue({ en, fr });
+export const withSay = createWithSay(catalogue);
+```
+
+Put your routes under a `[locale]` segment. The root layout takes the locale from the URL and hands its messages to client components through `<SayProvider>`:
+
+```tsx title="src/app/[locale]/layout.tsx"
+import { SayProvider } from '@saykit/react/client';
+import { getSay } from '@saykit/react/server';
+import { catalogue, withSay } from '../../i18n';
+
+export function generateStaticParams() {
+  return catalogue.locales.map((locale) => ({ locale }));
+}
+
+function Layout({ children }: LayoutProps<'/[locale]'>) {
+  return (
+    <html lang={getSay().locale}>
+      <body>
+        <SayProvider>{children}</SayProvider>
+      </body>
+    </html>
+  );
+}
+
+export default withSay(Layout, (props) => props.params.then((params) => params.locale));
+```
+
+Wrap each page the same way:
+
+```tsx title="src/app/[locale]/page.tsx"
+import { Say } from '@saykit/react';
+import { withSay } from '../../i18n';
+
+function Page(_: PageProps<'/[locale]'>) {
+  return (
+    <h1>
+      <Say>Freshly roasted, shipped Thursdays</Say>
+    </h1>
+  );
+}
+
+export default withSay(Page, (props) => props.params.then((params) => params.locale));
+```
+
+<Callout type="warn">
+  Wrap every layout and page that renders messages, not just the root. Next.js renders a page before
+  its layout, so messages in an unwrapped page throw.
+</Callout>
+
+Now extract your messages:
+
+```sh
+pnpm saykit extract
+```
+
+This writes them to `src/locales/en.po` and creates an empty `fr.po` for your [translations](/getting-started/quickstart#6-translate). Until a message is translated, French shows the English. Keep `pnpm saykit extract --watch` running beside `next dev` so `en.po` follows your code.
+
+## Write messages
+
+`<Say>` works in any component, and so do its [other forms](/integrations/react#say). For a string, take the view from `getSay()` on the server or `useSay()` on the client:
+
+```tsx title="Server component"
+import { getSay } from '@saykit/react/server';
+
+export function Search() {
+  const say = getSay();
+  return <input placeholder={say`Search coffee`} />;
+}
+```
+
+```tsx title="Client component"
+'use client';
+
+import { useSay } from '@saykit/react/client';
+
+export function Remove({ name }: { name: string }) {
+  const say = useSay();
+  return <button onClick={() => confirm(say`Remove ${name}?`)}>×</button>;
+}
+```
+
+### Metadata
+
+`generateMetadata` runs outside `withSay`, so load the view yourself:
+
+```tsx title="src/app/[locale]/page.tsx"
+import { catalogue, withSay } from '../../i18n';
+
+export async function generateMetadata({ params }: PageProps<'/[locale]'>) {
+  const { locale } = await params;
+  const say = await catalogue.load(catalogue.match(locale));
+  return { title: say`Our coffee` };
+}
+```
+
+## Pick a locale
+
+A proxy sends a URL with no locale to the visitor's language:
+
+```ts title="src/proxy.ts"
+import { type NextRequest, NextResponse } from 'next/server';
+import { catalogue } from './i18n';
+
+export default function proxy(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const segment = url.pathname.split('/')[1];
+  if (catalogue.locales.some((locale) => locale === segment)) return;
+
+  const accepted = request.headers.get('accept-language') ?? '';
+  const guesses = accepted.split(',').map((tag) => tag.split(';')[0]!.trim());
+  url.pathname = `/${catalogue.match(guesses)}${url.pathname}`;
+  return NextResponse.redirect(url);
+}
+
+// Leaves out Next.js's own files, API routes and anything with a file extension
+export const config = { matcher: ['/((?!_next|api|.*\\..*).*)'] };
+```
+
+On Next.js 15, call the file `middleware.ts`. See [locale detection](/guides/locale-detection) for cookies and other sources.
+
+To switch language, link to the same page under another locale. The [example app](https://github.com/k0d13/saykit/tree/main/examples/nextjs) has a language picker, remembers the choice in a cookie, and serves the default locale without a prefix.
+
+## What `withSayKit` does
+
+- **Rewrites macros.** A loader turns them into `say.call(...)` before SWC compiles each file, outside `node_modules`.
+- **Compiles catalogues.** Each one becomes an ordinary `{locale}.js` module before Next.js bundles anything. Under `next dev` it recompiles them as they change, and Next.js hot-reloads them like any other module.
+
+`next start` does neither, so a deployment that only serves a build needs no `saykit.config.ts`.
+
+`withSayKit` also takes a config function, and keeps your own `turbopack` rules and `webpack` function. It returns a function, so keep it outermost when another wrapper expects an object:
+
+```js title="next.config.mjs"
+export default withSayKit(withMDX({}));
+```
+
+## Moving from `.babelrc`
+
+Earlier versions ran through Babel. If your `.babelrc` only has `next/babel` and `saykit`, delete it, and Next.js goes back to SWC. If you need it for other plugins, you can leave it as it is.
+
+## Next
+
+- [React integration](/integrations/react): every form of `<Say>`, and the server functions in detail
+- [Dynamic loading](/guides/dynamic-loading): load each locale only when it is needed
+- [Configuration](/core-concepts/configuration): what goes in `saykit.config.ts`

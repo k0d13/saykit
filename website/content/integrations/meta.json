@@ -1,6 +1,6 @@
 {
   "title": "Integrations",
   "icon": "Puzzle",
-  "pages": ["react", "carbon", "vite", "babel"],
+  "pages": ["react", "nextjs", "carbon", "vite", "babel"],
   "collapsible": false
 }

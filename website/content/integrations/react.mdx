@@ -18,7 +18,7 @@ pnpm add @saykit/react saykit
 pnpm add -D @saykit/config @saykit/format-po @saykit/transform-js @saykit/transform-jsx unplugin-saykit
 ```
 
-Then add a plugin: [`unplugin-saykit`](/integrations/vite) for Vite and similar (including TanStack Start), or [`babel-plugin-saykit`](/integrations/babel) for Next.js, Expo and React Native.
+Then add a plugin: [`unplugin-saykit`](/integrations/vite) for Vite and similar (including TanStack Start), [`babel-plugin-saykit/next`](/integrations/nextjs) for Next.js, or [`babel-plugin-saykit`](/integrations/babel) for Expo and React Native.
 
 ## `<Say>`
 
@@ -189,5 +189,6 @@ setSay(await catalogue.load('fr'));
 ## Next
 
 - [Vite (unplugin)](/integrations/vite): the build-tool plugin
-- [Babel](/integrations/babel): Next.js, React Native, Expo
+- [Next.js](/integrations/nextjs): setup, routes and metadata
+- [Babel](/integrations/babel): React Native, Expo
 - [API reference](/reference/api/react): every export

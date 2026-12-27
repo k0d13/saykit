@@ -64,7 +64,7 @@ bun add -D @saykit/config @saykit/format-po @saykit/transform-js @saykit/transfo
   </Tab>
 </Tabs>
 
-For a **Next.js, React Native, Expo, or other Babel-driven** project:
+For a **Next.js, React Native or Expo** project, or any other that runs Babel:
 
 <Tabs items={['pnpm', 'npm', 'yarn', 'bun']}>
   <Tab value="pnpm">
@@ -168,7 +168,7 @@ React integration. `<Say>`, `SayProvider`, `useSay`, `withSay`.
 </Card>
 
 <Card icon={<Hammer />} title="babel-plugin-saykit" href="/integrations/babel">
-  Babel plugin. Use this for Next.js, React Native, Expo, or any Babel-driven pipeline.
+  Babel plugin for React Native, Expo, or any Babel-driven pipeline, and the Next.js wrapper.
 </Card>
 
 <Card icon={<FileType2 />} title="@saykit/format-po">
@@ -187,7 +187,7 @@ A few packages have peer requirements worth knowing about:
 
 - `@saykit/react` peers `react` and `saykit`. The package uses the `react-server` export condition for server rendering, so React 18+ is required and React 19+ is recommended.
 - `@saykit/carbon` peers `@buape/carbon` and `saykit`.
-- `babel-plugin-saykit` expects `@babel/core` (you almost certainly already have it).
+- `babel-plugin-saykit` expects `@babel/core`, except in Next.js, which does not need it.
 
 ## Next: quickstart
 

@@ -1,9 +1,9 @@
 ---
 title: Babel
-description: Use SayKit with Babel for Next.js, React Native, Metro, Expo, or any Babel-driven pipeline
+description: Use SayKit with React Native, Metro, Expo, or any Babel-driven pipeline
 ---
 
-`babel-plugin-saykit` is for builds that run Babel: Next.js, React Native, Expo, or your own setup. Not pinned to Babel? Use [`unplugin-saykit`](/integrations/vite).
+`babel-plugin-saykit` is for builds that run Babel: React Native, Expo, or your own setup. It also has the wrapper for [Next.js](/integrations/nextjs), which needs no Babel. For anything else, use [`unplugin-saykit`](/integrations/vite).
 
 ## Install
 
@@ -12,23 +12,6 @@ pnpm add -D babel-plugin-saykit @saykit/config @saykit/format-po @saykit/transfo
 ```
 
 ## Use
-
-### Next.js
-
-```json title=".babelrc"
-{
-  "presets": ["next/babel"],
-  "plugins": ["saykit"]
-}
-```
-
-```js title="next.config.mjs"
-import { withSayKit } from 'babel-plugin-saykit/next';
-
-export default withSayKit({});
-```
-
-Adding a `.babelrc` switches Next.js from SWC to Babel. There is no SWC plugin, so this is how SayKit runs in Next.js. `withSayKit` compiles the catalogues; see [what it does](#what-it-does).
 
 ### Expo
 
@@ -73,9 +56,9 @@ Plain Babel has no dev server or config to hook into, so compile the catalogues 
 
 The plugin rewrites macros to `say.call(...)` in every source file outside `node_modules`.
 
-`withSayKit` compiles each catalogue into an ordinary `{locale}.js` module when Next.js or Metro evaluates its config, before anything is bundled. Under `next dev` and `expo start` it then watches the catalogues and recompiles on every change, so editing `en.po` rewrites every locale that falls back to it, and the bundler hot-reloads those modules like any other. `next start` compiles nothing, so a deployment that only serves a build needs neither `saykit.config.*` nor its formatters. The Next.js wrapper returns a config function, so keep it outermost when combining it with wrappers that expect a config object; the Metro wrapper returns your config untouched.
+`withSayKit` also compiles each catalogue into an ordinary `{locale}.js` module when Metro evaluates its config, before anything is bundled. Under `expo start` it then watches the catalogues and recompiles on every change, so editing `en.po` rewrites every locale that falls back to it, and the bundler hot-reloads those modules like any other. Your Metro config is returned untouched, so it combines with other wrappers.
 
-A write is skipped when a module would not change, and Next.js's worker processes leave compiling to the process that started them, so nothing reloads for no reason.
+A write is skipped when a module would not change, so nothing reloads for no reason.
 
 <Callout type="info">
   Keep `saykit extract --watch` running in development so the source catalogue follows your code.

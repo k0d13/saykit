@@ -18,7 +18,7 @@ once.
 | `<Say>` in a **client** component                                                          | `add-to-cart.tsx`, `locale-switcher.tsx` |
 | `generateStaticParams` from iterating a `Catalogue`, whose values are locale-bound `View`s | `src/app/[locale]/layout.tsx`            |
 | Locale detection: path → cookie → `Accept-Language`                                        | `src/proxy.ts`                           |
-| Babel wiring (Next.js runs Babel, not a bundler plugin)                                    | `.babelrc`                               |
+| SayKit wiring                                                                              | `next.config.mjs`                        |
 
 ## The server/client split
 
@@ -49,27 +49,21 @@ locale `<select>` only need the _list_ of locale codes, so that lives in `src/co
 Importing `i18n.ts` from either would drag the catalogues into the edge bundle and break the client
 build.
 
-## Babel, not unplugin
+## Build setup
 
-Next.js compiles with its own toolchain, so the macros are rewritten by `babel-plugin-saykit`:
-
-```json
-{ "presets": ["next/babel"], "plugins": ["saykit"] }
-```
-
-The plugin only rewrites macros. `import en from './locales/en.js'` is an ordinary import of a
-module compiled from `en.po`, which `withSayKit` in `next.config.mjs` takes care of: it compiles
-every locale before Next builds anything, and under `next dev` recompiles whenever a catalogue
-changes.
+`withSayKit` in `next.config.mjs` is all of it:
 
 ```js
 import { withSayKit } from 'babel-plugin-saykit/next';
 export default withSayKit({});
 ```
 
-> Adding `.babelrc` opts the whole app out of Next.js's default SWC pipeline, which is slower to
-> compile. Projects on a Vite-based framework should prefer `unplugin-saykit`; see the
-> [TanStack Start example](../tanstack-start).
+It adds a loader that rewrites the macros before SWC compiles each file, under both Turbopack and
+webpack, so there is no `.babelrc`.
+
+`import en from './locales/en.js'` is an ordinary import of a module compiled from `en.po`.
+`withSayKit` compiles every locale before Next builds anything, and under `next dev` recompiles
+whenever a catalogue changes.
 
 ## Running it
 
@@ -82,5 +76,5 @@ pnpm --filter nextjs-example extract   # after editing any message
 Visit `/` for English (served by rewrite), `/fr`, or `/pl`. The chosen locale is persisted in the
 `x-preferred-locale` cookie, so a later visit to `/` redirects accordingly.
 
-Further reading: the [Babel integration docs](../../website/content/integrations/babel.mdx) and the
+Further reading: the [Next.js integration docs](../../website/content/integrations/nextjs.mdx) and the
 [React integration docs](../../website/content/integrations/react.mdx).

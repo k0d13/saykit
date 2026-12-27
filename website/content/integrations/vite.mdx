@@ -136,9 +136,9 @@ It does two things:
 
 - **Ordering.** The plugin runs with `enforce: 'pre'`, so it sees macros before other transforms. A plugin that lowers tagged templates must run after it.
 - **Vite** works beside `@vitejs/plugin-react` and **TanStack Start**. Vitest picks the plugin up from `vite.config.ts`, which the macros need.
-- **Next.js** should use [`babel-plugin-saykit`](/integrations/babel) instead.
+- **Next.js** has [its own setup](/integrations/nextjs).
 
 ## Next
 
 - [Configuration](/core-concepts/configuration): what the plugin reads
-- [Babel plugin](/integrations/babel): when you need Babel instead
+- [Babel](/integrations/babel): when you need Babel instead

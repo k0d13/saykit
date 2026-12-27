@@ -22,7 +22,7 @@ All SayKit packages are released together and must share one version. Pre-1.0, s
 | `@saykit/format-po`     | Gettext PO catalogues                                                   | Default choice, translators and TMSes know it                |
 | `@saykit/format-json`   | JSON catalogues; `arb` and `webextension` dialects                      | Flutter-style ARB, browser extension `_locales/`, plain JSON |
 | `unplugin-saykit`       | Bundler plugin                                                          | Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, Farm, Bun  |
-| `babel-plugin-saykit`   | Babel plugin                                                            | Next.js, Expo, React Native, any Babel pipeline              |
+| `babel-plugin-saykit`   | Babel plugin, and loader for Next.js                                    | Next.js, Expo, React Native, any Babel pipeline              |
 | `@saykit/react`         | `<Say>`, `SayProvider`, `useSay`, `withSay`, `getSay`                   | React                                                        |
 | `@saykit/carbon`        | `SayPlugin`, `withSay`, `interaction.say`, `guild.say`                  | Carbon Discord bots                                          |
 
@@ -78,14 +78,14 @@ export default defineConfig({
 });
 ```
 
-Next.js, Expo, React Native and plain Babel. Adding a `.babelrc` switches Next from SWC to Babel; there is no SWC plugin:
+Next.js needs only `withSayKit` around its config, which compiles the catalogues and adds a loader that rewrites macros. No `.babelrc`: it would switch Next from SWC to Babel. Turbopack needs Next 16; on 15, build with webpack:
 
-```json title=".babelrc"
-{
-  "presets": ["next/babel"],
-  "plugins": ["saykit"]
-}
+```js title="next.config.mjs"
+import { withSayKit } from 'babel-plugin-saykit/next';
+export default withSayKit({});
 ```
+
+Expo, React Native and plain Babel:
 
 ```js title="babel.config.js"
 module.exports = function (api) {
@@ -97,13 +97,9 @@ module.exports = function (api) {
 };
 ```
 
-Next.js and Metro also need `withSayKit` around their config, which compiles the catalogues (see below):
+Metro also needs `withSayKit` around its config, which compiles the catalogues (see below):
 
 ```js
-// next.config.mjs
-import { withSayKit } from 'babel-plugin-saykit/next';
-export default withSayKit({});
-
 // metro.config.js
 const { withSayKit } = require('babel-plugin-saykit/metro');
 module.exports = withSayKit(getDefaultConfig(__dirname));

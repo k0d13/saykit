@@ -1,7 +1,7 @@
 {
   "name": "babel-plugin-saykit",
   "version": "0.14.0",
-  "description": "Babel plugin for SayKit",
+  "description": "Babel plugin and Next.js loader for SayKit",
   "keywords": [
     "i18n",
     "rollup",
@@ -57,5 +57,10 @@
   },
   "peerDependencies": {
     "@babel/core": "^7.0.0 || ^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@babel/core": {
+      "optional": true
+    }
   }
 }
