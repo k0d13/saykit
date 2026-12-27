@@ -1,4 +1,4 @@
-import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import type {
   DateTimeOptions,
   Disallow,
@@ -9,12 +9,8 @@ import type {
   SelectOptions,
   View,
 } from 'saykit';
-import { hideTags, Renderer } from '#/components/renderer.js';
-import {
-  type PropsWithJSXSafeKeys,
-  type PropsWithSayChildren,
-  resolveValuePropKeys,
-} from '#/types.js';
+import { hideTags, render } from '#/components/renderer.js';
+import type { PropsWithJSXSafeKeys, PropsWithSayChildren } from '#/types.js';
 
 declare function GET_SAY(): import('saykit').View;
 
@@ -39,29 +35,23 @@ export function Say(props: {
       cause: new Error("The 'id' property is required for a descriptor"),
     });
 
-  const say = GET_SAY();
-  const { id, message, whitespace, ...rest } = props;
-  const values = resolveValuePropKeys(rest);
-  const text = Object.fromEntries(
-    Object.entries(rest).map(([key, value]) => [
-      key,
-      typeof value === 'string' ? hideTags(value) : value,
-    ]),
-  );
+  // Compiled messages read values with their underscore
+  const descriptor: Record<string, unknown> = {};
+  for (const key in props) {
+    const value = props[key];
+    // A value of this name would be `_whitespace`
+    if (key === 'whitespace' || value === undefined) continue;
+    descriptor[key] = key.startsWith('_') && typeof value === 'string' ? hideTags(value) : value;
+  }
 
-  return createElement(Renderer, {
-    // Props stay underscore-prefixed, as compiled messages read them
-    html: say.call({
-      ...text,
-      ...(id !== undefined && { id }),
-      ...(message !== undefined && { message }),
-    } as View.Descriptor),
-    whitespace,
-    components(tag: string) {
-      const element = values[tag];
+  return render(
+    GET_SAY().call(descriptor as View.Descriptor),
+    (tag) => {
+      const element = props[`_${tag}`];
       return isValidElement(element) ? element : undefined;
     },
-  });
+    props.whitespace,
+  );
 }
 
 export namespace Say {

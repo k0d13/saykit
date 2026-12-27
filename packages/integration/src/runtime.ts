@@ -7,11 +7,25 @@ function memoise<T>(key: string, make: () => T) {
   return formatter;
 }
 
+/**
+ * Remember results for whole numbers below 1000, which most counts are, as `Intl` is slow. The
+ * limit bounds the memory used.
+ */
+function rememberCounts<T extends string>(format: (value: number | bigint) => T) {
+  const counts: T[] = [];
+  return (value: number | bigint) => {
+    // `-0` would share a place with `0`, but is written with its sign
+    if (!Number.isInteger(value) || value < 0 || value >= 1000 || Object.is(value, -0))
+      return format(value);
+    return (counts[value as number] ??= format(value));
+  };
+}
+
 export function numberFormat(locale: string, options?: Intl.NumberFormatOptions) {
-  return memoise(
-    `n${locale}${JSON.stringify(options ?? null)}`,
-    () => new Intl.NumberFormat(locale, options),
-  );
+  return memoise(`n${locale}${JSON.stringify(options ?? null)}`, () => {
+    const format = new Intl.NumberFormat(locale, options);
+    return rememberCounts((value) => format.format(value));
+  });
 }
 
 export function dateTimeFormat(locale: string, options?: Intl.DateTimeFormatOptions) {
@@ -22,7 +36,11 @@ export function dateTimeFormat(locale: string, options?: Intl.DateTimeFormatOpti
 }
 
 export function pluralRules(locale: string, type: Intl.PluralRuleType) {
-  return memoise(`p${locale}${type}`, () => new Intl.PluralRules(locale, { type }));
+  return memoise(`p${locale}${type}`, () => {
+    const rules = new Intl.PluralRules(locale, { type });
+    // `Intl.PluralRules` takes a number, never a bigint
+    return rememberCounts((value) => rules.select(Number(value)));
+  });
 }
 
 /** The likely script of a locale, or `undefined` for a bad tag or a runtime without `Intl.Locale`. */

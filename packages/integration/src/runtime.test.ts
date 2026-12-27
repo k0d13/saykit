@@ -12,9 +12,19 @@ describe('formatters', () => {
     );
   });
 
+  it('writes every kind of number as `Intl` does, however often it is asked', () => {
+    const numbers = [0, -0, 1, 2, 999, 1000, -1, 1.5, 7n, 1e21, Infinity, Number.NaN];
+    const intl = new Intl.NumberFormat('ar-EG');
+    const rules = new Intl.PluralRules('ar-EG');
+    for (const number of [...numbers, ...numbers.toReversed(), ...numbers]) {
+      expect(numberFormat('ar-EG')(number)).toBe(intl.format(number));
+      expect(pluralRules('ar-EG', 'cardinal')(number)).toBe(rules.select(Number(number)));
+    }
+  });
+
   it('keeps the cardinal and ordinal rules apart', () => {
-    expect(pluralRules('en-US', 'cardinal').select(2)).toBe('other');
-    expect(pluralRules('en-US', 'ordinal').select(2)).toBe('two');
+    expect(pluralRules('en-US', 'cardinal')(2)).toBe('other');
+    expect(pluralRules('en-US', 'ordinal')(2)).toBe('two');
   });
 });
 

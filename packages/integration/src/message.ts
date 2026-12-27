@@ -148,7 +148,7 @@ function formatNumber(
           ? number * BigInt(scale)
           : Number(number) * scale;
 
-    return isolate(ctx, format.format(scaled), true);
+    return isolate(ctx, format(scaled), true);
   };
 }
 
@@ -227,8 +227,7 @@ function build(node: Message, ctx: Context): Formatter {
         if (number !== undefined) {
           // An exact case matches before the offset, so `=1` still means one
           arm = built.get(`=${String(number)}`);
-          // `Intl.PluralRules` takes a number, never a bigint
-          arm ??= built.get(rules.select(Number(shift(number))));
+          arm ??= built.get(rules(shift(number)));
         }
         return (arm ?? other)?.(values);
       };

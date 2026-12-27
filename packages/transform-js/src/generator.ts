@@ -18,23 +18,31 @@ export function isLoneArgument(message: CompositeMessage) {
   return message.children.length === 1 && child instanceof ArgumentMessage && !!child.format;
 }
 
+export interface GenerateOptions extends TransformOptions {
+  /** Declare a value at module level, returning a reference to it */
+  hoist?: (value: t.Expression) => t.Expression;
+}
+
 /**
  * What the call looks its message up by: a catalogue id, or the compiled message when nothing was
  * extracted. In development both, as a message just written is not in the catalogue yet.
  */
 export function generateDescriptor(
   message: CompositeMessage,
-  { development = false }: TransformOptions = {},
+  { development = false, hoist }: GenerateOptions = {},
 ) {
   const descriptor: { id?: t.Expression; message?: t.Expression } = {};
   const lone = isLoneArgument(message);
   if (!lone) descriptor.id = t.stringLiteral(message.descriptor.id ?? message.toHashString());
-  if (lone || development)
-    descriptor.message = t.valueToNode(compileMessage(message.toICUString()));
+  if (lone || development) {
+    const compiled = t.valueToNode(compileMessage(message.toICUString()));
+    // The runtime caches by identity, so each call has to pass the same array
+    descriptor.message = hoist && t.isArrayExpression(compiled) ? hoist(compiled) : compiled;
+  }
   return descriptor;
 }
 
-export function generateSayCallExpression(message: CompositeMessage, options?: TransformOptions) {
+export function generateSayCallExpression(message: CompositeMessage, options?: GenerateOptions) {
   const children = collectPlaceholders(message.children);
 
   const properties = t.objectExpression([

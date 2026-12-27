@@ -64,6 +64,8 @@ export default {
 };
 ```
 
+A large catalogue is written as a single `JSON.parse('…')` instead, which loads in about half the time.
+
 Nothing parses a message at runtime, and since the module is data, a server can hand it to a client like any other JSON.
 
 <Callout type="info">

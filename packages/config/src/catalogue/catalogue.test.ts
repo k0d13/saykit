@@ -77,4 +77,21 @@ describe('generateModule', () => {
     expect(Object.hasOwn(messages, '__proto__')).toBe(true);
     expect(compileMessage(messages.a!, 'en')({ _g: '__proto__' })).toBe('A');
   });
+
+  it('writes a large catalogue as JSON to parse, holding the same messages', async () => {
+    const awkward = `it''s "quoted" \\ \\n \n \u{2028} \` \${x}`.replace('${x}', '$x');
+    const small = { awkward, choice: '{g, select, __proto__ {A} other {B}}' };
+    const padding = Object.fromEntries(
+      Array.from({ length: 1000 }, (_, i) => [`key${i}`, `Message ${i}`]),
+    );
+    const source = generateModule(
+      Object.fromEntries([...Object.entries({ ...small, ...padding }), ['__proto__', 'Hi']]),
+    );
+    expect(source).toContain("export default JSON.parse('");
+
+    const messages = await load(source);
+    expect(Object.keys(messages)).toHaveLength(1003);
+    expect(messages).toMatchObject(await load(generateModule(small)));
+    expect(Object.hasOwn(messages, '__proto__')).toBe(true);
+  });
 });

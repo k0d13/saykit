@@ -1,5 +1,5 @@
 import type { Formatter } from '@saykit/config';
-import PO from 'pofile';
+import { type Entry, parsePo, stringifyPo } from './po.js';
 
 interface FormatterOptions {
   /**
@@ -28,8 +28,8 @@ function entryKey(id: string | undefined, context: string | undefined, message: 
   return id ? JSON.stringify(['id', id]) : JSON.stringify(['text', context ?? '', message]);
 }
 
-function readId(item: { extractedComments: string[] }) {
-  return item.extractedComments.find((c) => c.startsWith('id:'))?.slice(3);
+function readId(entry: Entry) {
+  return entry.extractedComments.find((c) => c.startsWith('id:'))?.slice(3);
 }
 
 // A translator comment starting `id:` is escaped with a backslash, so it cannot pose as the id
@@ -46,73 +46,65 @@ function createPoFormatter(options: FormatterOptions = {}): Formatter {
     extension: '.po',
 
     parse(content) {
-      const po = PO.parse(content);
-
-      return po.items.map((item) => {
-        const id = readId(item);
-        const comments = item.extractedComments //
+      return parsePo(content).entries.map((entry) => ({
+        id: readId(entry),
+        context: entry.msgctxt,
+        message: entry.msgid,
+        translation: entry.msgstr,
+        comments: entry.extractedComments
           .filter((c) => !c.startsWith('id:'))
-          .map((c) => unescapeComment(c.trim()));
-
-        return {
-          id,
-          context: item.msgctxt,
-          message: item.msgid,
-          translation: item.msgstr[0],
-          comments,
-          references: item.references,
-          flags: Object.keys(item.flags).filter((f) => item.flags[f]),
-        };
-      });
+          .map((c) => unescapeComment(c)),
+        references: entry.references,
+        flags: entry.flags.filter(Boolean),
+      }));
     },
 
     stringify(messages, { locale, existingContent }) {
-      const po = new PO();
+      const headers: Record<string, string> = {};
       const existingFlags = new Map<string, string[]>();
       if (existingContent) {
-        const existing = PO.parse(existingContent);
-        Object.assign(po.headers, existing.headers);
-        for (const item of existing.items) {
-          const flags = Object.keys(item.flags).filter((f) => item.flags[f]);
-          if (flags.length)
-            existingFlags.set(entryKey(readId(item), item.msgctxt, item.msgid), flags);
-        }
+        const existing = parsePo(existingContent);
+        Object.assign(headers, existing.headers);
+        for (const entry of existing.entries)
+          if (entry.flags.length)
+            existingFlags.set(entryKey(readId(entry), entry.msgctxt, entry.msgid), entry.flags);
       }
 
-      po.headers['Content-Type'] ||= 'text/plain; charset=UTF-8';
-      po.headers['Content-Transfer-Encoding'] ||= '8bit';
-      po.headers['Language'] ||= locale;
-      po.headers['X-Generator'] ||= 'saykit';
+      headers['Content-Type'] ||= 'text/plain; charset=UTF-8';
+      headers['Content-Transfer-Encoding'] ||= '8bit';
+      headers['Language'] ||= locale;
+      headers['X-Generator'] ||= 'saykit';
 
-      for (const message of [...messages].sort((a, b) => a.message.localeCompare(b.message))) {
-        const item = new PO.Item();
+      const entries = [...messages]
+        .sort((a, b) => a.message.localeCompare(b.message))
+        .map((message): Entry => {
+          let references: string[] = [];
+          if (options.includeReferences !== false) {
+            references = message.references ?? [];
+            if (options.includeLineNumbers === false)
+              references = references.map((r) => r.replace(/:\d+$/, ''));
+          }
 
-        item.msgid = message.message;
-        if (message.context) item.msgctxt = message.context;
-        item.msgstr = [message.translation ?? ''];
+          const flags = [
+            ...(existingFlags.get(entryKey(message.id, message.context, message.message)) ?? []),
+            ...(message.flags ?? []),
+            ...(options.flags ?? []),
+          ].map((flag) => flag.trim());
 
-        const comments = [];
-        if (message.id) comments.push(`id:${message.id}`);
-        comments.push(...message.comments.map(escapeComment));
-        item.extractedComments = comments;
+          return {
+            msgctxt: message.context || undefined,
+            msgid: message.message,
+            msgstr: message.translation ?? '',
+            extractedComments: [
+              ...(message.id ? [`id:${message.id}`] : []),
+              ...message.comments.map(escapeComment),
+            ],
+            references: [...new Set(references)].sort(),
+            flags: [...new Set(flags)].filter(Boolean),
+          };
+        });
 
-        if (options.includeReferences !== false) {
-          let references = message.references ?? [];
-          if (options.includeLineNumbers === false)
-            references = references.map((r) => r.replace(/:\d+$/, ''));
-          item.references = Array.from(new Set(references)).sort();
-        }
-        const flags = [
-          ...(existingFlags.get(entryKey(message.id, message.context, message.message)) ?? []),
-          ...(message.flags ?? []),
-          ...(options.flags ?? []),
-        ];
-        for (const flag of flags) if (flag.trim()) item.flags[flag.trim()] = true;
-
-        po.items.push(item);
-      }
-
-      return po.toString();
+      return stringifyPo({ headers, entries });
     },
   };
 }

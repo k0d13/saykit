@@ -242,6 +242,9 @@ export interface View<Locale extends string = string> {
   ): string;
 }
 
+// `process` is missing in a browser without a bundler
+const development = typeof process !== 'undefined' && process.env.NODE_ENV !== 'production';
+
 /**
  * A frozen deep copy of some messages. `Object.fromEntries` keeps a `__proto__` key as an own
  * property.
@@ -274,24 +277,33 @@ export function createView<Locale extends string>(
   // Only what was set, so a view built with no options reports none
   const ownOptions: View.Options = Object.freeze(bidiIsolation ? { bidiIsolation } : {});
 
-  // Frozen copy, so a later edit to the source cannot reach a message not yet compiled
-  const own = snapshot(messages) as View.Messages;
+  // Frozen in development to catch edits. Production skips the copy, which is slow at this size
+  const own = development ? (snapshot(messages) as View.Messages) : messages;
 
   function untransformed() {
     return macro('say');
   }
   const say = untransformed as unknown as View<Locale>;
 
-  const compiled = new Map<string, (values: Message.Values) => string>();
+  type Format = (values: Message.Values) => string;
+  const compiled = new Map<string, Format>();
+  // By identity, as the transform declares each inline message once per module
+  const inline = new WeakMap<object, Format>();
+
+  function formatInline(message: Message) {
+    if (typeof message === 'string') return () => message;
+    let format = inline.get(message);
+    if (!format) inline.set(message, (format = compileMessage(message, locale, ownOptions)));
+    return format;
+  }
 
   function call(descriptor: View.Descriptor) {
     // Asserted because the index signature keeps `in` from narrowing
     const { id, message } = descriptor as { id?: string; message?: Message };
 
-    // Inline messages are a fresh literal per call, so they are not cached.
     // Own keys only, so an id like `constructor` is not found on the prototype
     if (message !== undefined && (id === undefined || !Object.hasOwn(own, id)))
-      return compileMessage(message, locale, ownOptions)(descriptor);
+      return formatInline(message)(descriptor);
 
     const key = String(id);
     let format = compiled.get(key);

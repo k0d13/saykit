@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Renderer } from '#/components/renderer.js';
 import { Say } from '#/runtime/index.js';
 
 // `GET_SAY` is injected by the saykit plugin at build time. In tests we stand
@@ -28,8 +28,8 @@ describe('Say', () => {
     expect(call).toHaveBeenCalledWith({ id: 'greet', _name: '\u{E000}0>x\u{E000}/0>' });
   });
 
-  it('renders through the Renderer using the resolved message html', () => {
-    const call = vi.fn(() => '<name/> world');
+  it('fills the tags of the formatted message', () => {
+    const call = vi.fn(() => '<name/> <missing/> <id/><undefined/> world');
     globalThis.GET_SAY = () => ({ call });
 
     const bold = createElement('b', null, 'Ada');
@@ -39,25 +39,21 @@ describe('Say', () => {
       _name: bold,
     });
 
-    expect(element.type).toBe(Renderer);
-    const props = element.props as {
-      html: string;
-      whitespace?: boolean;
-      components: (tag?: string) => unknown;
-    };
-    expect(props.html).toBe('<name/> world');
-    expect(props.whitespace).toBe(false);
-    // Value props reach `say.call` still prefixed, with the id merged and `whitespace` removed.
-    // Asserted exactly, so a leaked renderer prop fails
+    // Exact, so a leaked option such as `whitespace` fails
     expect(call).toHaveBeenCalledWith({ id: 'greet', _name: bold });
+    // `<id/>` stays text too, as the message id is not a value
+    expect(renderToStaticMarkup(element)).toBe(
+      '<b>Ada</b> &lt;missing/&gt; &lt;id/&gt;&lt;undefined/&gt; world',
+    );
+  });
 
-    // A slot resolves to the element itself; anything else is left as text
-    expect(props.components('name')).toBe(bold);
-    expect(props.components('missing')).toBeUndefined();
-    // The message id is not a value, so nothing resolves for it as a tag
-    expect(props.components('id')).toBeUndefined();
-    // Called with no tag, it returns the (undefined) tag
-    expect(props.components()).toBeUndefined();
+  it('drops whitespace between elements when asked', () => {
+    globalThis.GET_SAY = () => ({ call: () => '<0/> <1/>' });
+    const props = { id: 'x', _0: createElement('b'), _1: createElement('i') };
+    const render = (extra: object) =>
+      renderToStaticMarkup((Say as (p: unknown) => ReactElement)({ ...props, ...extra }));
+    expect(render({})).toBe('<b></b> <i></i>');
+    expect(render({ whitespace: false })).toBe('<b></b><i></i>');
   });
 
   it('passes a message through in place of an id', () => {
@@ -67,7 +63,7 @@ describe('Say', () => {
     const message = '{n, number}';
     const element = (Say as (p: unknown) => ReactElement)({ message, _n: 1234 });
 
-    expect((element.props as { html: string }).html).toBe('1,234');
+    expect(renderToStaticMarkup(element)).toBe('1,234');
     expect(call).toHaveBeenCalledWith({ message, _n: 1234 });
   });
 
@@ -91,16 +87,9 @@ describe('Say', () => {
       _whitespace: bold,
     });
 
-    const props = element.props as {
-      whitespace?: boolean;
-      components: (tag?: string) => unknown;
-    };
-    // The id and a value named `id` stay apart until the runtime strips `_`.
-    // `whitespace` is taken by the renderer, while a value of that name passes through
+    // Only values are prefixed, so the two ids stay apart
     expect(call).toHaveBeenCalledWith({ id: 'greet', _id: bold, _whitespace: bold });
-    expect(props.whitespace).toBe(false);
-    expect(props.components('id')).toBe(bold);
-    expect(props.components('whitespace')).toBe(bold);
+    expect(renderToStaticMarkup(element)).toBe('<b>Ada</b> and <b>Ada</b>');
   });
 
   it('leaves a tag whose name starts with an underscore intact', () => {
@@ -110,11 +99,8 @@ describe('Say', () => {
     const link = createElement('a', null, 'here');
     const element = (Say as (p: unknown) => ReactElement)({ id: 'greet', __link: link });
 
-    const props = element.props as { components: (tag?: string) => unknown };
-    // One strip in the runtime and one in the resolver, each on its own copy:
-    // `__link` reaches `say.call` untouched and resolves as `_link` for the tag
     expect(call).toHaveBeenCalledWith({ id: 'greet', __link: link });
-    expect(props.components('_link')).toBe(link);
+    expect(renderToStaticMarkup(element)).toBe('<a>here</a>');
   });
 
   it('exposes Plural, Ordinal and Select macros that throw', () => {

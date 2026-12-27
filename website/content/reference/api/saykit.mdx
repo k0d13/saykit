@@ -82,7 +82,7 @@ for (const [locale, say] of catalogue) console.log(locale, say`Hello!`);
 createView<Locale>(locale: Locale, messages: View.Messages, options?: View.Options): View<Locale>;
 ```
 
-A view with no catalogue behind it, for code that only ever has one locale. Not memoised; with a catalogue, use `catalogue.locale(code)`. The messages are copied and frozen.
+A view with no catalogue behind it, for code that only ever has one locale. Not memoised; with a catalogue, use `catalogue.locale(code)`. The messages must not change afterwards: development formats from a frozen copy, and production from the record itself.
 
 ### View options
 

@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { createCatalogue, createStore, type Store, type View } from 'saykit';
 
-const SayContext = createContext<Store | null>(null);
+const SayContext = createContext<View | null>(null);
 SayContext.displayName = 'SayContext';
 
 /**
@@ -56,7 +56,17 @@ export function SayProvider({
     return createStore(createCatalogue({ [locale]: messages }, { bidiIsolation }), locale);
   }, [store, locale, messages, bidiIsolation]);
 
-  return createElement(SayContext.Provider, { value: held }, children);
+  // Called on the store so a class-based `Store` keeps `this`, and memoised to not resubscribe
+  const subscribe = useMemo(() => (listener: () => void) => held.subscribe(listener), [held]);
+
+  // Here rather than in `useSay`, so a page of messages is one subscription
+  const say = useSyncExternalStore(
+    subscribe,
+    () => held.say,
+    () => held.say,
+  );
+
+  return createElement(SayContext.Provider, { value: say }, children);
 }
 
 /**
@@ -75,16 +85,7 @@ export function SayProvider({
  * @throws If no provider is in the component tree
  */
 export function useSay(): View {
-  const store = useContext(SayContext);
-  if (!store) throw new Error("'useSay' must be used within a 'SayProvider'");
-  // Called on the store so a class-based `Store` keeps `this`.
-  // Memoised, as a new function each render would resubscribe
-  const subscribe = useMemo(() => (listener: () => void) => store.subscribe(listener), [store]);
-
-  // Stable snapshot, on server too: view identity only changes with locale, as views are reused
-  return useSyncExternalStore(
-    subscribe,
-    () => store.say,
-    () => store.say,
-  );
+  const say = useContext(SayContext);
+  if (!say) throw new Error("'useSay' must be used within a 'SayProvider'");
+  return say;
 }

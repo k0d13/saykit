@@ -18,16 +18,3 @@ export type PropsWithJSXSafeKeys<T> = {
         : K
   ]: T[K];
 };
-
-/**
- * Map the compiled value props back to their identifiers by stripping exactly one underscore:
- * `_0` is `0`, `__link` is a tag named `_link`. Keys change, so the input type is not preserved.
- */
-export function resolveValuePropKeys(props: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const key in props) {
-    if (key.startsWith('_')) result[key.slice(1)] = props[key];
-    else result[key] = props[key];
-  }
-  return result;
-}

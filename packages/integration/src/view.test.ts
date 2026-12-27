@@ -165,6 +165,26 @@ describe('View immutability', () => {
     expect(Object.isFrozen(say.messages.greeting)).toBe(true);
   });
 
+  it('uses the messages as given in production, where copying them would slow a start', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.resetModules();
+    const production = await import('./view.js');
+    expect(production.createView('en', messages.en).messages).toBe(messages.en);
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('compiles an inline message once, however many calls carry it', () => {
+    const make = vi.spyOn(Intl, 'DateTimeFormat');
+    const say = createView('en-AU', {});
+    const message: Message = [Kind.DateTime, '_at', { dateStyle: 'full' }];
+    const first = say.call({ message, _at: 0 });
+    expect(say.call({ message, _at: 0 })).toBe(first);
+    expect(say.call({ message, _at: 1e12 })).not.toBe(first);
+    expect(make).toHaveBeenCalledTimes(1);
+    make.mockRestore();
+  });
+
   it('finds no message on the prototype', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(createView('en', {}).call({ id: 'constructor' })).toBe('constructor');

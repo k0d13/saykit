@@ -216,7 +216,8 @@ describe('createJsTransformer.transform', () => {
     const code = 'const d = say.date(at, { style: "::yMMM" });';
     expect(transformer.extract(code, 'file.ts')).toEqual([]);
     const output = transform(code, 'file.ts');
-    expect(output).toContain('message: [2, "_at"');
+    expect(output).toContain('= [2, "_at"');
+    expect(output).toMatch(/say\.call\(\{\s*message: _message0,/);
     expect(output).toContain('_at: at');
     expect(output).not.toMatch(/\bid:/);
   });
@@ -308,10 +309,35 @@ describe('development', () => {
   it('carries the compiled message beside its id', () => {
     const output = develop('const x = say`Hello, ${name}!`;');
     expect(output).toMatch(/id: "[^"]+"/);
-    expect(output).toContain('message: ["Hello, ", [0, "_name"], "!"]');
+    expect(output).toContain('= ["Hello, ", [0, "_name"], "!"]');
   });
 
   it('carries only an id otherwise', () => {
     expect(transform('const x = say`Hello, ${name}!`;', 'file.ts')).not.toContain('message:');
+  });
+});
+
+describe('inline messages', () => {
+  it('are declared once below the imports, keeping every line in place', () => {
+    const code = [
+      `'use client';`,
+      `/* licence */`,
+      `import { say } from './say';`,
+      `/** Early */`,
+      `const early = late();`,
+      `function late() { return say.date(a); }`,
+      `const _message0 = say.number(b);`,
+    ].join('\n');
+    const lines = transform(code, 'file.ts').split('\n');
+    expect(lines[0]).toBe(`'use client';`);
+    // `early` calls `late` before its own line is reached
+    expect(lines.findIndex((line) => line.includes('const _message1 ='))).toBeLessThan(
+      lines.findIndex((line) => line.includes('early =')),
+    );
+    expect(lines[1]).toContain('/* licence */');
+    expect(lines[4]).toContain('const early = late();');
+    expect(lines[5]).toContain('message: _message1');
+    // `_message0` was taken
+    expect(lines[6]).toContain('const _message0 = say.call({ message: _message2');
   });
 });

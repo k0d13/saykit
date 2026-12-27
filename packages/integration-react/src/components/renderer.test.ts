@@ -1,12 +1,16 @@
 import { type ReactNode, isValidElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { Renderer } from '#/components/renderer.js';
+import { render } from '#/components/renderer.js';
 
 // Adjacent elements in a `<Say>` keep the whitespace between slots (`<0>Hello</0> <1>World</1>`).
 // Harmless on the web, but React Native throws on a string outside a text component
 
+function slots(record: Record<string, string>) {
+  return (tag: string) => record[tag];
+}
+
 /** Map every slot to a plain wrapper so the tree is easy to inspect. */
-const components = { 0: 'span', 1: 'span' } as const;
+const components = slots({ 0: 'span', 1: 'span' });
 
 /** Collect every leaf node (string or element) produced by the renderer. */
 function leaves(node: ReactNode): ReactNode[] {
@@ -22,21 +26,21 @@ function strings(node: ReactNode) {
   return leaves(node).filter((n): n is string => typeof n === 'string');
 }
 
-describe('Renderer whitespace handling', () => {
+describe('render: whitespace handling', () => {
   const html = '<0>Hello</0> <1>World</1>';
 
   it('keeps whitespace between elements by default (web behaviour)', () => {
-    const tree = Renderer({ html, components });
+    const tree = render(html, components);
     expect(strings(tree)).toEqual(['Hello', ' ', 'World']);
   });
 
   it('keeps whitespace when whitespace is explicitly true', () => {
-    const tree = Renderer({ html, components, whitespace: true });
+    const tree = render(html, components, true);
     expect(strings(tree)).toContain(' ');
   });
 
   it('drops the whitespace-only node when whitespace is false (React Native)', () => {
-    const tree = Renderer({ html, components, whitespace: false });
+    const tree = render(html, components, false);
     // The space between the two <Text> slots is gone...
     expect(strings(tree)).toEqual(['Hello', 'World']);
     // ...so nothing renders a bare whitespace string outside of an element
@@ -45,46 +49,44 @@ describe('Renderer whitespace handling', () => {
 
   it('preserves meaningful text around elements when stripping whitespace', () => {
     // `Hi <0>there</0>!`, the significant spaces are part of real words here
-    const tree = Renderer({ html: 'Hi <0>there</0>!', components, whitespace: false });
+    const tree = render('Hi <0>there</0>!', components, false);
     expect(strings(tree)).toEqual(['Hi ', 'there', '!']);
   });
 
   it('drops leading and trailing whitespace-only nodes when stripping', () => {
-    const tree = Renderer({ html: ' <0>Hello</0> ', components, whitespace: false });
+    const tree = render(' <0>Hello</0> ', components, false);
     expect(strings(tree)).toEqual(['Hello']);
   });
 });
 
-describe('Renderer element resolution', () => {
-  /** Element types produced inside the tree (excluding the outer wrapper Fragment). */
+describe('render: element resolution', () => {
   function types(node: ReactNode): unknown[] {
     return leaves(node)
       .filter(isValidElement)
-      .map((n) => n.type)
-      .slice(1);
+      .map((n) => n.type);
   }
 
   it('renders self-closing slots as elements', () => {
-    const tree = Renderer({ html: 'Take a <0/> break', components: { 0: 'br' } });
+    const tree = render('Take a <0/> break', slots({ 0: 'br' }));
     expect(types(tree)).toEqual(['br']);
     expect(strings(tree)).toEqual(['Take a ', ' break']);
   });
 
-  it('keeps a tag missing from a components map as text', () => {
-    const tree = Renderer({ html: '<script>alert(1)</script>', components: { 0: 'span' } });
+  it('keeps a tag nothing was given for as text', () => {
+    const tree = render('<script>alert(1)</script>', slots({ 0: 'span' }));
     expect(types(tree)).toEqual([]);
     expect(strings(tree)).toEqual(['<script>alert(1)</script>']);
   });
 
   it('resolves components from a function, leaving unresolved tags as text', () => {
     const resolver = (tag: string) => (tag === '0' ? 'strong' : undefined);
-    const tree = Renderer({ html: '<0>bold</0> <1>x</1>', components: resolver });
+    const tree = render('<0>bold</0> <1>x</1>', resolver);
     expect(types(tree)).toEqual(['strong']);
     expect(strings(tree)).toEqual(['bold', ' <1>x</1>']);
   });
 
   it.each(['a < b', 'a <', '</0>', '<0>never closed', '<<0'])('writes %j as text', (html) => {
-    const tree = Renderer({ html, components });
+    const tree = render(html, components);
     expect(types(tree)).toEqual([]);
     expect(strings(tree).join('')).toBe(html);
   });

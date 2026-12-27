@@ -39,11 +39,9 @@
     "build": "tsdown",
     "prepack": "pnpm build"
   },
-  "dependencies": {
-    "pofile": "^1.1.4"
-  },
   "devDependencies": {
-    "@saykit/config": "workspace:^"
+    "@saykit/config": "workspace:^",
+    "pofile": "^1.1.4"
   },
   "peerDependencies": {
     "@saykit/config": "*"

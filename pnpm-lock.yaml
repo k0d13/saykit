@@ -617,14 +617,13 @@ importers:
         version: link:../config
 
   packages/format-po:
-    dependencies:
-      pofile:
-        specifier: ^1.1.4
-        version: 1.1.4
     devDependencies:
       '@saykit/config':
         specifier: workspace:^
         version: link:../config
+      pofile:
+        specifier: ^1.1.4
+        version: 1.1.4
 
   packages/integration: {}
 

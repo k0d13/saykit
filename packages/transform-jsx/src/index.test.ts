@@ -269,7 +269,8 @@ describe('createJsxTransformer.transform', () => {
     const code = 'const x = <Say.Date _={{ scheduled_at: at }} style="::d" />;';
     expect(transformer.extract(code, 'file.tsx')).toEqual([]);
     const output = transform(code, 'file.tsx');
-    expect(output).toContain('message={[2, "_scheduled_at"');
+    expect(output).toContain('= [2, "_scheduled_at"');
+    expect(output).toContain('message={_message0}');
     expect(output).toContain('_scheduled_at={at}');
     expect(output).not.toContain('id=');
   });
@@ -308,7 +309,7 @@ describe('development', () => {
     const code = `const x = <Say id="q">Say "hi" &amp; <b>{name}</b></Say>;`;
     const output = transformer.transform(code, 'file.tsx', { development: true }).code;
     expect(output).toContain('id="q"');
-    expect(output).toContain(String.raw`message={["Say \"hi\" & <0>", [0, "_name"], "</0>"]}`);
+    expect(output).toContain(String.raw`= ["Say \"hi\" & <0>", [0, "_name"], "</0>"]`);
   });
 });
 

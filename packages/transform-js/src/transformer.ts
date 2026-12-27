@@ -1,10 +1,10 @@
 import { generate } from '@babel/generator';
 import * as parser from '@babel/parser';
 import traverse_, { type NodePath } from '@babel/traverse';
-import type * as t from '@babel/types';
+import * as t from '@babel/types';
 import type { Transformer, TransformOptions, TransformResult } from '@saykit/config';
 import { assignSequenceIdentifiers, type CompositeMessage } from '@saykit/config/messages';
-import { isLoneArgument } from './generator.js';
+import { type GenerateOptions, isLoneArgument } from './generator.js';
 import { collectLeadingComments, isEquivalentPlaceholder } from './parser.js';
 
 const traverse = ((traverse_ as any).default || traverse_) as typeof traverse_;
@@ -13,7 +13,7 @@ const traverse = ((traverse_ as any).default || traverse_) as typeof traverse_;
 export interface Macro<Node extends t.Node = any> {
   type: Node['type'] | 'Expression';
   parse(node: Node): CompositeMessage | null;
-  generate(message: CompositeMessage, options?: TransformOptions): t.Node;
+  generate(message: CompositeMessage, options?: GenerateOptions): t.Node;
 }
 
 export interface TransformerOptions {
@@ -37,9 +37,7 @@ export function createTransformer({
       sourceFilename: id,
       plugins,
       allowReturnOutsideFunction: true,
-      ranges: true,
       attachComment: true,
-      tokens: true,
     });
   }
 
@@ -66,7 +64,31 @@ export function createTransformer({
       },
     ]);
 
-    traverse(program, Object.fromEntries(visitors));
+    // Macros are matched by name, and building scopes is slow
+    traverse(program, { noScope: true, ...Object.fromEntries(visitors) });
+  }
+
+  /** Collects constants for the top of a module, under names its code does not use. */
+  function createHoister(code: string) {
+    const declarations: t.Statement[] = [];
+    let suffix = 0;
+
+    function hoist(value: t.Expression) {
+      while (code.includes(`_message${suffix}`)) suffix++;
+      const name = `_message${suffix++}`;
+      declarations.push(
+        t.variableDeclaration('const', [t.variableDeclarator(t.identifier(name), value)]),
+      );
+      return t.identifier(name);
+    }
+
+    /** Goes below the imports, before anything could run a macro. */
+    function insert(body: t.Statement[]) {
+      const index = body.findIndex((statement) => !t.isImportDeclaration(statement));
+      body.splice(index, 0, ...declarations);
+    }
+
+    return { hoist, insert };
   }
 
   return {
@@ -98,8 +120,9 @@ export function createTransformer({
 
       const program = parse(code, id);
       let replaced = false;
+      const { hoist, insert } = createHoister(code);
       visit(program, (path, message, macro) => {
-        const call = macro.generate(message, options);
+        const call = macro.generate(message, { ...options, hoist });
         // So an error thrown by the call maps to the macro
         call.loc = path.node.loc;
         path.replaceWith(call);
@@ -108,6 +131,7 @@ export function createTransformer({
 
       // Reprinting an untouched file is wasted work, and loses its formatting
       if (!replaced) return { code };
+      insert(program.program.body);
       const output = generate(
         program,
         {

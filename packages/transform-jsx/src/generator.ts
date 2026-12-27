@@ -1,9 +1,12 @@
 import * as t from '@babel/types';
-import type { TransformOptions } from '@saykit/config';
 import type { CompositeMessage } from '@saykit/config/messages';
-import { collectPlaceholders, generateDescriptor } from '@saykit/transform-js/generator';
+import {
+  collectPlaceholders,
+  generateDescriptor,
+  type GenerateOptions,
+} from '@saykit/transform-js/generator';
 
-export function generateSayJSXElement(message: CompositeMessage, options?: TransformOptions) {
+export function generateSayJSXElement(message: CompositeMessage, options?: GenerateOptions) {
   const children = collectPlaceholders(message.children);
 
   // The same lookup a call makes, as props
