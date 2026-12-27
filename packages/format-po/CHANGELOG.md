@@ -1,5 +1,11 @@
 # @saykit/format-po
 
+## 0.14.0
+
+### Patch Changes
+
+- 04c2021: Read `.po` files about 100 times faster on large catalogues, with a built-in parser in place of `pofile`. Flags written `#, c-format, fuzzy` are now all recognised, and `#|` previous text no longer ends up in the message before it
+
 ## 0.13.3
 
 ### Patch Changes

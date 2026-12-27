@@ -1,5 +1,19 @@
 # saykit
 
+## 0.14.0
+
+### Minor Changes
+
+- 04c2021: Create views without copying their messages in production, so a large catalogue no longer holds up the first render. Development still copies and freezes them
+
+### Patch Changes
+
+- 04c2021: Compile an inline message such as `say.number(x)` once, rather than on every call
+- 98d3f4b: Never throw for a message missing from the catalogue: in development its source text is shown until it is extracted, and in production its id is written with a warning
+- 2c3175f: Add a production build, which Vite, webpack and Next.js pick by themselves, without the checks, macro errors and inspect labels that only help in development
+- 04c2021: Format plurals up to six times faster, by remembering the category and text of whole numbers below 1024
+- 2c3175f: Cut the size of the runtime by about a third, by formatting messages directly rather than compiling each into functions first
+
 ## 0.13.3
 
 ### Patch Changes

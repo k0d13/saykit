@@ -1,5 +1,21 @@
 # unplugin-saykit
 
+## 0.14.0
+
+### Minor Changes
+
+- 98d3f4b: Generate source maps in the bundler plugin. A transformer may return `{ code, map }` as well as a string, and `config.transform` and the built-in transformers now always return the object
+
+### Patch Changes
+
+- 98d3f4b: Never throw for a message missing from the catalogue: in development its source text is shown until it is extracted, and in production its id is written with a warning
+- Updated dependencies [9263f6f]
+- Updated dependencies [04c2021]
+- Updated dependencies [98d3f4b]
+- Updated dependencies [98d3f4b]
+- Updated dependencies [9263f6f]
+  - @saykit/config@0.14.0
+
 ## 0.13.3
 
 ### Patch Changes

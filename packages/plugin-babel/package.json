@@ -1,6 +1,6 @@
 {
   "name": "babel-plugin-saykit",
-  "version": "0.13.3",
+  "version": "0.14.0",
   "description": "Babel plugin for SayKit",
   "keywords": [
     "i18n",
