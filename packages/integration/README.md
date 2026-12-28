@@ -4,9 +4,13 @@
 
 [![Coverage](https://codecov.io/gh/k0d13/saykit/graph/badge.svg?flag=integration)](https://codecov.io/gh/k0d13/saykit?flags%5B0%5D=integration)
 
-The core runtime for [SayKit](https://saykit.js.org). Exports `createCatalogue`, which holds your locales and where each one's messages come from, `createView`, which binds one locale and formats its compiled messages, and `createStore`, which holds the current view and swaps it when you switch locale.
+The core runtime for [SayKit](https://saykit.js.org). It loads compiled translations, matches language preferences and formats messages with `Intl`. You can use it directly in JavaScript and TypeScript or through the [React](https://saykit.js.org/integrations/react) and [Carbon](https://saykit.js.org/integrations/carbon) integrations.
 
-You author messages with the `` say`...` `` tagged template (and `say.plural`, `say.ordinal`, `say.select`), and format numbers, dates and times for the locale with `say.number`, `say.date` and `say.time`; a SayKit build-tool plugin rewrites them at build time into small runtime calls, and `saykit compile` turns each catalogue into a `.js` module of data that you import.
+- `createCatalogue` groups the languages your app supports. You can import messages up front or load them on demand.
+- `createView` binds compiled messages to one locale. A catalogue creates and caches these views for you.
+- `createStore` tracks the active view and notifies subscribers when the language changes.
+
+Write messages with `` say`...` ``, `say.plural`, `say.ordinal` and `say.select`. Use `say.number`, `say.date` and `say.time` to format values in the same locale.
 
 ## Install
 
@@ -14,7 +18,9 @@ You author messages with the `` say`...` `` tagged template (and `say.plural`, `
 pnpm add saykit
 ```
 
-You will normally also want [`@saykit/config`](https://github.com/k0d13/saykit/tree/main/packages/config) and a build-tool plugin ([`unplugin-saykit`](https://github.com/k0d13/saykit/tree/main/packages/plugin-unplugin) or [`babel-plugin-saykit`](https://github.com/k0d13/saykit/tree/main/packages/plugin-babel)).
+For tagged templates and other macros, install [`@saykit/config`](https://www.npmjs.com/package/@saykit/config) and a build plugin such as [`unplugin-saykit`](https://www.npmjs.com/package/unplugin-saykit) or [`babel-plugin-saykit`](https://www.npmjs.com/package/babel-plugin-saykit). The [installation guide](https://saykit.js.org/getting-started/installation) covers the full setup for each framework.
+
+Run `pnpm saykit extract` to generate the locale modules imported below. The plugin rewrites the macros into runtime calls when you build.
 
 ## Usage
 
@@ -26,6 +32,9 @@ import fr from './locales/fr.js';
 const catalogue = createCatalogue({ en, fr });
 
 const say = catalogue.locale('en');
+const name = 'Ada';
+const count = 3;
+const total = 12.5;
 
 say`Hello, ${name}!`;
 say.plural(count, { one: '1 item', other: `${count} items` });
@@ -47,6 +56,8 @@ await store.set('fr');
 store.say`Hello, ${name}!`;
 ```
 
+Read `store.say` each time you render. A view saved before `store.set('fr')` still formats the previous language. A subscriber runs after a switch, so call your render function once when the app starts.
+
 ## Documentation
 
-Full guide at [saykit.js.org](https://saykit.js.org).
+[Runtime guide](https://saykit.js.org/core-concepts/runtime) · [API reference](https://saykit.js.org/reference/api/saykit) · [Lazy loading](https://saykit.js.org/guides/dynamic-loading)

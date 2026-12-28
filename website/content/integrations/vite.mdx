@@ -123,10 +123,9 @@ The plugin takes no options; it reads `saykit.config.ts`.
 
 ## What it does
 
-It does two things:
+The plugin compiles your catalogues to JavaScript when the build starts. In watch mode, saving a translation recompiles the affected bucket, including languages that use it as a fallback. Only changed modules are written to disk.
 
-- **Compiles catalogues.** When the build starts, it compiles each catalogue into an ordinary `{locale}.js` module, as [`saykit compile`](/reference/cli#saykit-compile) does. In a dev server or watch mode it recompiles whenever a catalogue changes, so editing `en.po` rewrites every locale that falls back to it. The bundler loads, splits and hot-reloads those modules like any other. A module that would not change is not rewritten, so the plugin and `extract --watch` never trigger reloads for each other.
-- **Rewrites macros** in every file a bucket includes, so `` say`Hello, ${name}!` `` becomes `say.call({ id: '…', _name: name })`.
+It also rewrites macros in matching source files. For example, `` say`Hello, ${name}!` `` becomes `say.call({ id: '3eEmBT', _name: name })` in a production build.
 
 <Callout type="info">
   Keep `saykit extract --watch` running in development so the source catalogue follows your code.

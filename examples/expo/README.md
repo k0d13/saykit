@@ -1,18 +1,26 @@
-# Expo / React Native example
+# A habit tracker in Expo
 
-A habit tracker for iOS, Android, and web, localised with
-[`@saykit/react`](../../packages/integration-react) and
-[`babel-plugin-saykit`](../../packages/plugin-babel).
+The app starts in a language matched to the device. Open [habit-card.tsx](./src/habit-card.tsx) to see how `whitespace={false}` keeps stray spaces out of a React Native layout.
 
-React Native is the reason the `whitespace` prop exists. This example is where that matters.
+## Run from the repository root
 
-## What it demonstrates
+```sh
+pnpm install
+pnpm build
+pnpm --filter expo-example dev      # then press i, a, or w
+```
+
+> Only typechecking is verified in this repo; a native build needs Xcode or the Android SDK.
+
+After changing source messages, run `pnpm --filter expo-example extract` in a separate terminal.
+
+## Where to look
 
 | Concern                                                   | Where                           |
 | --------------------------------------------------------- | ------------------------------- |
 | `<Say whitespace={false}>` for React Native               | `src/habit-card.tsx`            |
 | Device locale via `expo-localization` + `catalogue.match` | `src/i18n.ts`                   |
-| Metro/Babel wiring (no bundler plugin)                    | `babel.config.js`               |
+| Babel macro transform                                     | `babel.config.js`               |
 | `@saykit/format-json`: plain flat catalogues              | `saykit.config.ts`              |
 | `<Say.Plural>` with a `_0` branch, `<Say.Select>`         | `App.tsx`, `src/habit-card.tsx` |
 | Multi-line JSX copy collapsing to one catalogue entry     | `App.tsx`                       |
@@ -56,6 +64,7 @@ recompiles whenever a catalogue changes. Each locale is a real file, so editing 
 every locale that falls back to it and Metro reloads them as it would any other module.
 
 ```js
+const { getDefaultConfig } = require('expo/metro-config');
 const { withSayKit } = require('babel-plugin-saykit/metro');
 module.exports = withSayKit(getDefaultConfig(__dirname));
 ```
@@ -65,23 +74,7 @@ lookup gets repeated for no benefit.
 
 ## Locale switching
 
-There is no URL to hang the locale off, so this app puts a store over the catalogue at module scope
-and hands it to `SayProvider`. Tapping a language calls `store.set`, which swaps the view and
-re-renders every `useSay` below the provider. The store is imported, not held in state, because a
-device has one language at a time and nothing else needs to own it.
-
-Catalogues are imported eagerly here rather than through a `loader`. Three small JSON files are
-cheaper to bundle than to fetch over a mobile connection, and the app ships offline-first.
-
-## Running it
-
-```sh
-pnpm install
-pnpm --filter expo-example start      # then press i, a, or w
-pnpm --filter expo-example extract    # after editing any message
-```
-
-> Only typechecking is verified in this repo; a native build needs Xcode or the Android SDK.
+[i18n.ts](./src/i18n.ts) matches the device's language list against English, French and Japanese. The app bundles all three compiled modules, so tapping a language calls `store.set` and updates the provider even when the device is offline.
 
 Further reading: the [React integration docs](../../website/content/integrations/react.mdx) and the
 [Babel integration docs](../../website/content/integrations/babel.mdx).

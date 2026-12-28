@@ -161,6 +161,7 @@ describe('parseJSXOpeningElement', () => {
     const choice = result!.children[0] as ChoiceMessage;
     expect(choice).toBeInstanceOf(ChoiceMessage);
     expect(choice.kind).toBe('plural');
+    expect(choice.offset).toBeUndefined();
     expect(choice.identifier).toBe('count');
     expect(choice.branches).toHaveLength(2);
     expect(choice.branches[0]).toEqual({ identifier: 'one', value: new LiteralMessage('item') });
@@ -185,13 +186,6 @@ describe('parseJSXOpeningElement', () => {
     const choice = result!.children[0] as ChoiceMessage;
     expect(choice.offset).toBe(1);
     expect(choice.branches.map((b) => b.identifier)).toEqual(['one', 'other']);
-  });
-
-  it('leaves the offset undefined when absent', () => {
-    const result = parser.parseJSXOpeningElement(
-      jsx`<Say.plural _={count} other="#" />`.openingElement,
-    );
-    expect((result!.children[0] as ChoiceMessage).offset).toBeUndefined();
   });
 
   // `select` has no number to offset, so `offset` there is an ordinary branch

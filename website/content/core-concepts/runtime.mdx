@@ -3,13 +3,9 @@ title: Runtime
 description: Catalogues, views and stores, locales, messages, loading, matching, switching
 ---
 
-The runtime is three objects with one job each:
+A **catalogue** knows which languages your app supports. A **view** formats messages in one of those languages. A **store** keeps track of the current view when someone switches languages.
 
-- A **catalogue** holds your locales and where each one's messages come from. It never formats and has no current locale.
-- A **view** is one locale bound to its messages. You call it to format, it is immutable, and it is what application code holds.
-- A **store** holds one view at a time and says when that changed. It is what switching locale in a browser looks like.
-
-Framework integrations wrap these (`SayProvider` in React, `SayPlugin` in Carbon), but the API underneath is the same. Every method is in the [API reference](/reference/api/saykit).
+You can share a catalogue across requests. Keep the choice of language local to the current request or browser session.
 
 ## Creating a catalogue
 
@@ -24,24 +20,21 @@ const catalogue = createCatalogue({
 });
 ```
 
-The keys are your locales, and the first is the fallback. Each value is a compiled locale module, imported directly or behind a thunk that is left alone until the locale is loaded. See [dynamic loading](/guides/dynamic-loading).
+English is available immediately. The functions for French and Japanese run when you first load those languages. The first key, `en`, also determines what `match()` returns when no preference matches.
 
 ## Getting a view
 
-```ts
-const say = catalogue.locale('fr');
-
-say.locale; // 'fr'
-say`Hello!`; // 'Bonjour !'
-```
-
-Views are memoised, so `catalogue.locale('fr')` returns the same view every time. It is synchronous, so for a lazy locale that is not loaded yet, use `load()`:
+For a language you import directly, call `catalogue.locale('en')`. For a lazy language, load it first.
 
 ```ts
 const say = await catalogue.load('fr');
+
+say.locale; // 'fr'
+say`Hello!`; // 'Bonjour !' with a French translation
+catalogue.locale('fr') === say; // true
 ```
 
-`load()` is synchronous when the locale is already loaded, shares one call between overlapping loads, and retries a thunk that rejected. A locale's messages are filled once and never replaced, so a view is safe to hold for as long as you like.
+Calling `locale('fr')` before the import finishes throws. Concurrent calls to `load('fr')` share the same promise. If an import fails, the next call retries it.
 
 ## Matching guesses
 
@@ -56,13 +49,14 @@ See [locale detection](/guides/locale-detection).
 
 ## Switching locale
 
-A view cannot switch, so switching is a store:
+Create a store with a loaded locale. Render once yourself because `subscribe` only runs on changes.
 
 ```ts
 import { createStore } from 'saykit';
 
 const store = createStore(catalogue, 'en');
 
+render(store.say);
 store.subscribe((say) => render(say));
 
 await store.set('fr');
@@ -93,10 +87,10 @@ Catalogues and views are safe to share between requests: neither has anything to
 Macros compile to `say.call(descriptor)`:
 
 ```ts
-say.call({ id: 'abc123', _name: 'Ada' }); // → "Hello, Ada!"
+catalogue.locale('en').call({ id: '3eEmBT', _name: 'Ada' }); // → "Hello, Ada!"
 ```
 
-The message is already compiled to data at build time, so nothing is parsed at runtime. A view turns each message into a closure the first time it is called and caches it, building its `Intl` formatters once. A value that cannot be formatted, such as an invalid date, is written as given with a warning rather than throwing.
+The compiler turns ICU text into data. The view reads that data and reuses formatters for its locale. If a value cannot be formatted, such as an invalid date, the runtime warns and displays the value as text.
 
 ## Views without a catalogue
 

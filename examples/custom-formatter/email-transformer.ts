@@ -21,7 +21,8 @@ export function createEmailTransformer(): Transformer {
       return [
         `// generated from ${id} by the .email transformer`,
         `export default function render(say, values = {}) {`,
-        `  return say.call({ id: ${JSON.stringify(key)}, ...values });`,
+        `  const args = Object.fromEntries(Object.entries(values).map(([name, value]) => ['_' + name, value]));`,
+        `  return say.call({ id: ${JSON.stringify(key)}, ...args });`,
         `}`,
         '',
       ].join('\n');

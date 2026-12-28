@@ -3,12 +3,9 @@ title: Quickstart
 description: Build a SayKit project end-to-end in a few minutes
 ---
 
-This walks through a complete SayKit setup (config, source, extraction, runtime) using a small Vite + React app. The exact framework doesn't matter much; only the bundler plugin and provider change between stacks.
+Start with a Vite app that already uses React and TypeScript. You'll build a counter, translate two labels into French and switch languages without resetting the count.
 
-<Callout type="info">
-  The full source for this and other stacks lives in the [SayKit
-  examples](https://github.com/k0d13/saykit/tree/main/examples).
-</Callout>
+For a larger app with lazy loading, see the [React task board](https://github.com/k0d13/saykit/tree/main/examples/react).
 
 ## 1. Install
 
@@ -62,15 +59,15 @@ export default defineConfig({
   config](/integrations/babel).
 </Callout>
 
-## 4. Author some messages
+## 4. Write the counter
 
-Write messages inline using the `say` tagged template (or `<Say>` in JSX):
+Create `src/app.tsx`. If your starter uses `App.tsx`, keep that spelling in the import in step 7.
 
 ```tsx title="src/app.tsx"
 import { Say } from '@saykit/react';
 import { useState } from 'react';
 
-function Counter({ name }: { name: string }) {
+export default function Counter({ name }: { name: string }) {
   const [count, setCount] = useState(0);
 
   return (
@@ -89,25 +86,9 @@ function Counter({ name }: { name: string }) {
 }
 ```
 
-Outside React, or anywhere you need a plain string, the same macros hang off a view. Ask the catalogue for one locale and call `say` on it:
-
-```ts title="src/notify.ts"
-import { catalogue } from './i18n';
-
-const say = catalogue.locale('fr');
-
-export function notify(name: string, count: number) {
-  document.title = say`Hello, ${name}!`;
-  return say.plural(count, {
-    one: 'You have 1 message',
-    other: `You have ${count} messages`,
-  });
-}
-```
-
 ## 5. Extract messages
 
-Run the CLI:
+Run this from the directory containing `saykit.config.ts`.
 
 ```sh
 pnpm saykit extract
@@ -125,30 +106,13 @@ src/locales/
   fr.d.ts
 ```
 
-Extraction only writes the **source** locale (`en`). Other locales are created empty and then left to your translators; an untranslated key falls back to the source string. See [extraction](/core-concepts/extraction).
+Commit the PO files and declarations. Add `src/locales/*.js` to `.gitignore` because Vite compiles these modules when it starts.
 
-You don't run anything else before dev or build: the build plugin compiles every locale when it starts, and in development recompiles whenever a catalogue changes. Run watch mode beside your dev server so the source catalogue keeps up with your code:
-
-```sh
-pnpm saykit extract --watch
-```
-
-The compiled `.js` files are build output. Ignore them in git:
-
-```text title=".gitignore"
-src/locales/*.js
-```
-
-Without a build plugin, as with plain `babel` or a script Node runs directly, run [`saykit compile`](/reference/cli#saykit-compile) before anything imports a locale.
-
-`en.po` will look something like this:
+Look for these entries in `en.po`. Source references are omitted here.
 
 ```po title="src/locales/en.po"
 msgid "Hello, {name}!"
 msgstr "Hello, {name}!"
-
-msgid "{count, plural,\n  one {You have 1 message}\n  other {You have # messages}\n}"
-msgstr "{count, plural,\n  one {You have 1 message}\n  other {You have # messages}\n}"
 
 msgid "Add one"
 msgstr "Add one"
@@ -156,7 +120,7 @@ msgstr "Add one"
 
 ## 6. Translate
 
-`fr.po` starts empty. A TMS fills it in, or by hand, copy the entries you want from `en.po` and write each `msgstr`:
+Keep the header at the top of `fr.po`. Leave a blank line and add the following entries. Keep `msgid` exactly as it appears in `en.po` and translate `msgstr`.
 
 ```po title="src/locales/fr.po"
 msgid "Hello, {name}!"
@@ -166,11 +130,7 @@ msgid "Add one"
 msgstr "Ajouter un"
 ```
 
-Anything missing falls back to the source string. Your dev server picks up the new translations on save, and the next build compiles them in. When source strings are removed or reworded, [`saykit clean`](/reference/cli#saykit-clean) strips the entries in `fr.po` that no longer match anything:
-
-```sh
-pnpm saykit clean
-```
+Leave the plural entry out for now. You'll see how fallback works when you switch languages.
 
 ## 7. Provide a catalogue at runtime
 
@@ -184,26 +144,37 @@ import fr from './locales/fr.js';
 export const catalogue = createCatalogue({ en, fr });
 ```
 
-Pick a locale, put a store over the catalogue, and wrap your tree in `SayProvider`:
+Start in English. Give `SayProvider` a store so it can update the counter when the reader switches languages.
 
 ```tsx title="src/main.tsx"
 import { SayProvider } from '@saykit/react/client';
 import { createRoot } from 'react-dom/client';
 import { createStore } from 'saykit';
-import App from './app';
+import Counter from './app';
 import { catalogue } from './i18n';
 
-const store = createStore(catalogue, catalogue.match(navigator.languages));
+const store = createStore(catalogue, 'en');
 
 createRoot(document.getElementById('root')!).render(
   <SayProvider store={store}>
-    <App />
+    <button onClick={() => store.set('en')}>English</button>
+    <button onClick={() => store.set('fr')}>Français</button>
+    <Counter name="Ada" />
   </SayProvider>,
 );
 ```
 
-That's it. Your app now renders in the matched locale, and switching is one `store.set('fr')`
-away: the store loads the locale if it has to, then re-renders everything below the provider.
+Run `pnpm dev`. Click **Add one** twice, then **Français**. The greeting and button should switch to French. The count stays at two and the message about it stays in English because the French file has no plural entry yet.
+
+To translate the count, copy the entire plural entry from `en.po` into `fr.po`. Keep its `msgid` and replace the corresponding `msgstr` with this line.
+
+```po
+msgstr "{count, plural, one {Vous avez # message} other {Vous avez # messages}}"
+```
+
+Save the file. Vite recompiles the catalogue. Switch back to English to check that the count still matches.
+
+When you change text in `app.tsx`, run `pnpm saykit extract` again or keep `pnpm saykit extract --watch` running in another terminal. [Extraction](/core-concepts/extraction) explains why editing a translation and editing a component need different steps.
 
 ## Where to next?
 

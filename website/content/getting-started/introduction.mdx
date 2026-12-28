@@ -1,67 +1,33 @@
 ---
 title: Introduction
-description: Compile-time i18n for JavaScript, TypeScript, React, and beyond
+description: See how a message becomes a translation in your app
 ---
 
-# Welcome to SayKit
+Suppose your app greets a reader by name. You can write the greeting where you use it.
 
-SayKit is a framework-agnostic internationalisation toolkit built around **compile-time message extraction**, **typed configuration**, and **small runtime primitives**.
+```ts
+say`Hello, ${name}!`;
+```
 
-You author messages inline with tagged templates or JSX. The `saykit` CLI extracts them to translation files and compiles each locale into a module of plain data, and a build plugin rewrites your source to small runtime calls. At runtime a view formats those messages with `Intl`: plurals, ordinals, select, numbers and dates, with nothing left to parse.
+Run `pnpm saykit extract` and the greeting appears in the source catalogue. In a French PO file, a translator can put the name wherever it reads naturally.
 
-<Callout type="warn">
-  SayKit is in active development (pre-1.0). Public APIs may change before the stable 1.0 release.
-</Callout>
+```po
+msgid "Hello, {name}!"
+msgstr "Bonjour, {name} !"
+```
 
-## Why SayKit?
+The braces mark a value your app supplies. If `name` is Ada and the current locale is French, the reader sees **Bonjour, Ada !**
 
-import { Braces, WandSparkles, Puzzle, Languages, Boxes, FileType2 } from 'lucide-react';
+## What happens when you edit a message?
 
-<Cards>
-  <Card
-    icon={<Braces />}
-    title="Author in code"
-    description="Write messages inline with tagged templates or JSX. No keys, no string tables, no juggling translation IDs by hand."
-  />
-  <Card
-    icon={<WandSparkles />}
-    title="Compile-time extraction"
-    description="The CLI extracts messages from your source and compiles them ahead of time. Your source stays small and ergonomic."
-  />
-  <Card
-    icon={<Languages />}
-    title="ICU MessageFormat"
-    description="Full support for plurals, ordinals, and select using the ICU standard the rest of the i18n world already uses."
-  />
-  <Card
-    icon={<Puzzle />}
-    title="Framework agnostic"
-    description="A small core runtime, plus adapters for React, Next.js, TanStack Start, Carbon, Expo, and anything else with a build plugin."
-  />
-  <Card
-    icon={<Boxes />}
-    title="Typed config"
-    description="A Zod-validated saykit.config.ts file defines locales, buckets, formatters, and transformers, all under TypeScript."
-  />
-  <Card
-    icon={<FileType2 />}
-    title="Plain translation files"
-    description="Translators work in .po (or your own format). Your app imports the compiled .js beside it: no parser, no loader, no bundler setup."
-  />
-</Cards>
+1. **Change the source.** Write a tagged template, or a React component. Keep the sentence together so translators can change the word order.
+2. **Extract it.** SayKit updates the source catalogue and creates empty files for new languages. Existing translation files stay intact.
+3. **Translate it.** Edit the other catalogues by hand or with your translation tools. Missing entries fall back to the source language unless you configure an intermediate fallback.
+4. **Build the app.** The compiler turns translations into JavaScript data. A plugin rewrites macros into lookups. At runtime, SayKit inserts values and formats numbers and dates for the selected locale.
 
-## How it works
+By default, changing the wording changes the message key. Use a [custom id](/core-concepts/messages#custom-ids) if a translation should stay associated with the same key through edits.
 
-SayKit wires up like this:
-
-1. You **author** messages with `` say`...` `` or `<Say>...</Say>` in source files.
-2. The `saykit` CLI **extracts** them into per-locale files (`src/locales/en.po`, `fr.po`, &hellip;).
-3. Translators (or you) fill in the translations in those files.
-4. The CLI **compiles** each locale into a module (`src/locales/fr.js`) that your app imports like any other.
-5. At build time a SayKit plugin **transforms** your source: macros become small `say.call(...)` calls.
-6. At runtime, `catalogue.locale(...)` returns the locale-bound `View` that **formats** messages on demand.
-
-There's no SaaS, no proxy, no extra service. Translation files live in your repo, next to the code they describe.
+<Callout type="warn">SayKit is still in development. Public APIs may change before 1.0.</Callout>
 
 ## Where to next?
 
@@ -78,7 +44,7 @@ import { Rocket, BookOpen, Boxes as BoxesIcon, Puzzle as PuzzleIcon } from 'luci
     icon={<BookOpen />}
     title="Quickstart"
     href="/getting-started/quickstart"
-    description="A five-minute end-to-end walkthrough from zero to translated output."
+    description="Translate a React counter and switch languages in the browser."
   />
   <Card
     icon={<BoxesIcon />}
@@ -88,8 +54,8 @@ import { Rocket, BookOpen, Boxes as BoxesIcon, Puzzle as PuzzleIcon } from 'luci
   />
   <Card
     icon={<PuzzleIcon />}
-    title="Integrations"
+    title="React"
     href="/integrations/react"
-    description="React, Carbon, Vite, Babel, or just the core runtime."
+    description="Use SayKit in React components on the client and server."
   />
 </Cards>

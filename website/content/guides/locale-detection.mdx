@@ -3,14 +3,12 @@ title: Locale detection
 description: Patterns for picking a locale from headers, cookies, URL segments, or the browser
 ---
 
-SayKit doesn't take an opinion on **where** the locale comes from. You feed `catalogue.match()` one or more guesses, and it returns the best supported locale. That makes it easy to layer detection strategies.
+Pass language preferences to `catalogue.match()` in priority order. For example, if a reader follows a French link, you probably want to honour it even if their browser prefers English.
 
 ```ts
 catalogue.match(['fr-CA', 'en-US']);
-// → 'fr' if your configured locales include 'fr'
+// → 'fr' for a catalogue containing only 'en' and 'fr'
 ```
-
-This guide walks through the common sources and how to combine them.
 
 ## How `match()` works
 
@@ -20,14 +18,14 @@ For each guess, in order, `match()` canonicalises it, so case doesn't matter (`e
 2. **Language and script** match, filling in the script a tag implies. `zh-HK` and `zh-Hant` are written in Traditional script, so they find `zh-TW` rather than `zh-CN`.
 3. **Language** match on the whole language subtag (`fr-CA` to `fr`, or `fr` to `fr-CA`). `fi` never matches `fil`.
 
-Within a step, the locale written first wins, so with `pt-BR` before `pt-PT`, `pt` matches `pt-BR`. The first guess that satisfies any step wins. A guess that isn't a well-formed locale tag, such as `en_US`, is skipped. If no guess matches, the first locale the catalogue was written with is returned as a fallback.
+Within a step, the locale written first wins, so with `pt-BR` before `pt-PT`, `pt` matches `pt-BR`. The first guess that satisfies any step wins. A guess that isn't a well-formed locale tag, such as `en_US`, only matches a configured key with exactly that spelling. If no guess matches, the first locale the catalogue was written with is returned as a fallback.
 
 ```ts
 const catalogue = createCatalogue({ en, fr });
 
 catalogue.match(['de', 'fr-CA', 'en']); // 'fr'
-// 'de': no exact, no prefix
-// 'fr-CA': no exact, prefix matches 'fr' → returns 'fr'
+// 'de': no matching language
+// 'fr-CA': no exact, language matches 'fr' → returns 'fr'
 ```
 
 This means an earlier guess always wins, even when a later guess would have matched exactly. Order your guesses by trust, not by closeness.
@@ -64,6 +62,7 @@ function parseAcceptLanguage(header: string): string[] {
       const [tag, q] = s.split(';q=');
       return { tag: tag!.trim(), q: q ? Number(q) : 1 };
     })
+    .filter(({ tag, q }) => tag !== '*' && q > 0 && q <= 1)
     .sort((a, b) => b.q - a.q)
     .map((entry) => entry.tag);
 }
@@ -74,7 +73,7 @@ const locale = catalogue.match(guesses);
 
 ### Cookie
 
-Use this to remember the user's choice across sessions:
+These examples use the Next.js request and response cookie helpers. Store a reader’s explicit choice so you can reuse it on their next visit.
 
 ```ts
 const fromCookie = request.cookies.get('locale')?.value;
@@ -89,7 +88,7 @@ response.cookies.set('locale', newLocale, { path: '/', maxAge: 60 * 60 * 24 * 36
 
 ### URL segment
 
-The clearest, most shareable option, the locale is in the path:
+Put the locale in the path when shared links should open in the same language.
 
 ```text
 /             → default
@@ -118,7 +117,7 @@ const locale = catalogue.match(
 );
 ```
 
-`match()` processes each guess fully (exact, then prefix) before moving on, so the URL guess can match by prefix and still beat a later exact match from a cookie.
+Each guess gets all three matching steps before SayKit tries the next one. A URL containing `fr-CA` can therefore select `fr` even if the cookie exactly matches `en`.
 
 ## Switching locales
 

@@ -3,14 +3,14 @@ title: Custom formatter
 description: Write a formatter for JSON, YAML, or your own translation file format
 ---
 
-A SayKit `Formatter` is a small object, an extension, a `parse()`, and a `stringify()`. If you can map your format to and from SayKit's `Message[]` shape, you can plug it in.
+If you need plain JSON, ARB or WebExtension files, use the [built-in JSON formatter](/core-concepts/formats). This guide covers a different layout, where each file has a locale and a dictionary of entries with source text, translations and notes.
 
-This guide walks through writing a JSON formatter, then covers a few patterns and edge cases.
+A formatter needs to read its own output. We'll use `messageKey` to keep the keys in that dictionary consistent with the lookups in the compiled app.
 
 ## The shape
 
 ```ts
-import type { Formatter } from '@saykit/config';
+import type { Formatter, Message } from '@saykit/config';
 
 const formatter: Formatter = {
   extension: '.json',
@@ -36,8 +36,7 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
       required: true,
     },
     parse: {
-      description:
-        'Parse a catalogue file into Message[]. Called when merging on extract, and for every locale on compile.',
+      description: 'Parse a catalogue file into Message[]. Used by compile, check and clean.',
       type: '(content: string) => Message[]',
       required: true,
     },
@@ -55,7 +54,8 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
 ```ts
 interface Message {
   message: string; // ICU MessageFormat
-  translation?: string; // empty for new entries
+  translation?: string; // defaults to the source text during extraction
+  flags?: string[]; // e.g. fuzzy
   id?: string; // custom id (undefined → use a hash)
   context?: string; // descriptor context
   comments: string[]; // translator comments
@@ -72,7 +72,7 @@ If your format doesn't natively support every field, you can choose what to drop
 
 ## Example: JSON formatter
 
-A minimal JSON formatter that maps catalogue entries to a flat object:
+The JSON file has two top-level fields. `parse` reads the entries under `messages` and `stringify` writes them back under the same key.
 
 ```ts title="my-format-json.ts"
 import { messageKey, type Formatter } from '@saykit/config';
@@ -80,6 +80,7 @@ import { messageKey, type Formatter } from '@saykit/config';
 interface JsonEntry {
   message: string;
   translation: string;
+  flags?: string[];
   context?: string;
   comments?: string[];
   references?: string[];
@@ -91,12 +92,13 @@ export default function json(): Formatter {
 
     parse(content) {
       if (!content.trim()) return [];
-      const raw: Record<string, JsonEntry> = JSON.parse(content);
+      const { messages: raw }: { messages: Record<string, JsonEntry> } = JSON.parse(content);
 
       return Object.entries(raw).map(([id, entry]) => ({
         id,
         message: entry.message,
         translation: entry.translation,
+        flags: entry.flags,
         context: entry.context,
         comments: entry.comments ?? [],
         references: entry.references ?? [],
@@ -104,12 +106,13 @@ export default function json(): Formatter {
     },
 
     stringify(messages, { locale }) {
-      const out: Record<string, JsonEntry> = {};
+      const out: Record<string, JsonEntry> = Object.create(null);
 
-      for (const msg of messages.sort((a, b) => a.message.localeCompare(b.message))) {
+      for (const msg of [...messages].sort((a, b) => a.message.localeCompare(b.message))) {
         out[messageKey(msg)] = {
           message: msg.message,
           translation: msg.translation ?? '',
+          ...(msg.flags?.length ? { flags: msg.flags } : {}),
           ...(msg.context ? { context: msg.context } : {}),
           ...(msg.comments.length ? { comments: msg.comments } : {}),
           ...(msg.references.length ? { references: msg.references } : {}),
@@ -125,16 +128,21 @@ export default function json(): Formatter {
 Use it in `saykit.config.ts`:
 
 ```ts
-import json from './my-format-json';
+import { defineConfig } from '@saykit/config';
+import js from '@saykit/transform-js';
+import json from './my-format-json.ts';
 
-buckets: [
-  {
-    include: ['src/**/*.ts'],
-    output: 'src/locales/{locale}.{extension}',
-    formatter: json(),
-    transformer: js(),
-  },
-];
+export default defineConfig({
+  locales: ['en', 'fr'],
+  buckets: [
+    {
+      include: ['src/**/*.ts'],
+      output: 'src/locales/{locale}.{extension}',
+      formatter: json(),
+      transformer: js(),
+    },
+  ],
+});
 ```
 
 Resulting files:
@@ -153,18 +161,7 @@ src/locales/
 
 `stringify` receives `existingContent`, useful if your format has headers, comments, or ordering you want to keep across runs.
 
-The built-in PO formatter uses this to preserve `Language:`, `Project-Id-Version:`, and any other PO headers:
-
-```ts
-stringify(messages, { locale, existingContent }) {
-  const po = new PO();
-  if (existingContent) {
-    const existing = PO.parse(existingContent);
-    Object.assign(po.headers, existing.headers);
-  }
-  // ...
-}
-```
+The [PO formatter](https://github.com/k0d13/saykit/blob/main/packages/format-po/src/formatter.ts) reads existing headers and flags before serialising entries. If your format has similar metadata, test a round trip with an existing file as well as a new one.
 
 ## Generating ids
 
@@ -176,7 +173,7 @@ import { messageKey } from '@saykit/config';
 const id = messageKey(msg);
 ```
 
-If your format has its own id convention (e.g. dotted path keys), you can use that on `parse` and `stringify` regardless of what SayKit would have hashed to.
+If your tool uses dotted keys, give each message a matching custom id or map the keys back to their original values in `parse`. Otherwise the app will look up a different key.
 
 ## Ordering and stability
 

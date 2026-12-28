@@ -3,7 +3,14 @@ title: CLI
 description: The saykit command-line interface, every command and flag
 ---
 
-The `saykit` CLI ships with `@saykit/config`. It has three commands: `extract`, `compile` and `clean`.
+Install `@saykit/config` in your project and run `pnpm saykit` from the project directory. Choose a command based on what changed.
+
+| Task                                           | Command                       |
+| ---------------------------------------------- | ----------------------------- |
+| Update the source catalogue after editing code | `pnpm saykit extract`         |
+| Verify catalogues in CI without writing files  | `pnpm saykit extract --check` |
+| Build modules from existing translations       | `pnpm saykit compile`         |
+| Remove obsolete or empty translations          | `pnpm saykit clean`           |
 
 ```sh
 saykit help [command]
@@ -26,7 +33,7 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
 
 ## `saykit extract`
 
-Extracts messages from each bucket's `include` files, writes the **source** locale's catalogue, then compiles every locale as [`compile`](#saykit-compile) does. Other locales are never edited; one with no file yet is created empty so a TMS can register it.
+Scans the files in each bucket, regenerates the source catalogue and creates empty files for missing locales. Existing translation files stay intact. The final step compiles every locale.
 
 ```sh
 saykit extract
@@ -44,7 +51,23 @@ saykit extract --watch
   }}
 />
 
-Messages with the same text and context are merged into one entry with every reference. Ids are hashed for messages without a custom one.
+SayKit merges entries by custom id, or by a hash of the message and context when there is no id. It combines comments and references for each key.
+
+### Check catalogues without changing them
+
+```sh
+pnpm saykit extract --check
+pnpm saykit extract --check --untranslated --orphaned
+```
+
+`--check` (`-c`) scans in memory and exits with status 1 if extraction would change the source catalogue or create a missing locale file. It does not compile modules. You cannot combine it with `--watch`.
+
+Both optional flags require `--check` and apply to non-source locales.
+
+- `--untranslated` reports missing, empty and fuzzy translations. It checks each locale directly, even when a fallback would supply text.
+- `--orphaned` reports keys absent from the current source. A translation can be empty without being orphaned.
+
+Run `pnpm saykit extract` to refresh the source catalogue. Review any missing translations before deciding whether to require complete coverage in CI.
 
 ## `saykit compile`
 
@@ -64,7 +87,7 @@ export default {
 };
 ```
 
-A large catalogue is written as a single `JSON.parse('…')` instead, which loads in about half the time.
+A large catalogue is written as a single `JSON.parse('…')` instead, to reduce module parsing time.
 
 Nothing parses a message at runtime, and since the module is data, a server can hand it to a client like any other JSON.
 
@@ -75,21 +98,18 @@ Nothing parses a message at runtime, and since the module is data, a server can 
 
 ## `saykit clean`
 
-Removes dead entries from every non-source locale. It only subtracts:
+Run extraction first. `clean` compares each translation file with the **source catalogue on disk**. If that file is missing or empty, every translation in the bucket looks obsolete.
 
-- **drops** keys no longer in the source catalogue,
-- **drops** empty translations, which fall back anyway,
-- **leaves** everything else byte-for-byte.
-
-Keys missing from a locale are left for your TMS to add. `clean` is optional; if your TMS prunes orphans you may never need it.
+It removes entries with obsolete keys or empty translations, keeps nonempty fuzzy entries whose keys still exist, and writes the result through the formatter. Formatting and ordering may change. Review the diff before committing.
 
 ```sh
+saykit extract
 saykit clean
 ```
 
 ## Configuration discovery
 
-The CLI looks for `saykit.config.{ts,mts,cts,js,mjs,cjs}` from the working directory upwards; the first match wins. See [Configuration → Loading](/core-concepts/configuration#loading).
+The CLI looks for `saykit.config.{js,cjs,mjs,ts,mts,cts}` from the working directory upwards; the first match wins. See [Configuration → Loading](/core-concepts/configuration#loading).
 
 ## Scripts
 
@@ -113,9 +133,8 @@ Without a plugin, compile before anything that imports a locale:
 }
 ```
 
-In CI, check that extraction was run:
+In CI, use the read-only check so missing locale files are detected even on a clean checkout.
 
 ```yaml
-- run: pnpm saykit extract
-- run: git diff --exit-code -- 'src/locales/*.po'
+- run: pnpm saykit extract --check
 ```

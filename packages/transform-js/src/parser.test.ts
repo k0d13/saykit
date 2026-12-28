@@ -74,11 +74,10 @@ describe('processExpression', () => {
 });
 
 describe('parseTaggedTemplateExpression', () => {
-  it('parses a simple tagged template', () => {
+  it('parses a literal template and records its source line', () => {
     const result = parser.parseTaggedTemplateExpression(expr('say`Hello`'));
-    expect(result).not.toBeNull();
-    expect(result!.children).toHaveLength(1);
-    expect(result!.children[0]).toEqual({ text: 'Hello' });
+    expect(result!.children).toEqual([{ text: 'Hello' }]);
+    expect(result!.references).toEqual(['test.js:1']);
   });
 
   it('parses a tagged template with expressions', () => {
@@ -131,12 +130,6 @@ describe('parseTaggedTemplateExpression', () => {
     const result = parser.parseTaggedTemplateExpression(tag);
     expect(result).not.toBeNull();
     expect(result!.comments).toEqual(['Use formal greeting', 'Consider cultural context']);
-  });
-
-  it('includes location information', () => {
-    const result = parser.parseTaggedTemplateExpression(expr('say`Hello`'));
-    expect(result).not.toBeNull();
-    expect(result!.references).toEqual(['test.js:1']);
   });
 
   it('omits references when the node has no location', () => {
@@ -211,6 +204,7 @@ describe('parseCallExpression', () => {
     const choice = result!.children[0] as ChoiceMessage;
     expect(choice).toBeInstanceOf(ChoiceMessage);
     expect(choice.kind).toBe(kind);
+    expect(choice.offset).toBeUndefined();
     expect(choice.identifier).toBe(identifier);
     expect(choice.branches.map((b) => [b.identifier, (b.value as LiteralMessage).text])).toEqual(
       branches,
@@ -301,11 +295,6 @@ describe('parseCallExpression', () => {
       expr("say.ordinal(place, { offset: 1, other: '#th' })"),
     );
     expect((result!.children[0] as ChoiceMessage).offset).toBe(1);
-  });
-
-  it('leaves the offset undefined when absent', () => {
-    const result = parser.parseCallExpression(expr("say.plural(count, { other: '#' })"));
-    expect((result!.children[0] as ChoiceMessage).offset).toBeUndefined();
   });
 
   // `select` has no number to offset, so `offset` there is an ordinary key that

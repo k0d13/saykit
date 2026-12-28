@@ -12,7 +12,7 @@ when you want plain JSON bundles with no Gettext tooling.
 ## Install
 
 ```sh
-pnpm add -D @saykit/format-json
+pnpm add -D @saykit/config @saykit/format-json
 ```
 
 ## Usage
@@ -24,9 +24,7 @@ import json from '@saykit/format-json';
 formatter: json(),
 ```
 
-Each catalogue is a pretty-printed, flat map keyed by the message id (falling
-back to a stable content hash when a message has no id, the same key the
-runtime resolves), with the translation as the value:
+By default, each key is a custom message id or a hash of the text and context. The value is the translation.
 
 ```json
 {
@@ -65,10 +63,7 @@ formatter: json({ dialect: 'arb' }),
 }
 ```
 
-Both formats carry translator comments in their native `description` field.
-Context and source references have no standard slot, so SayKit round-trips them
-through `x-saykit-context` / `x-saykit-references` extension fields, so other
-tooling reads the `description` and safely ignores the rest.
+Both dialects store translator notes in `description`. SayKit preserves context and references in `x-saykit-context` and `x-saykit-references`. Check that your translation tools preserve these fields when saving edits.
 
 ### Options
 
@@ -80,7 +75,7 @@ tooling reads the `description` and safely ignores the rest.
 > [!NOTE]
 > JSON catalogues are keyed by message id, so give your messages explicit ids to
 > get stable, human-readable keys. The plain layout carries no source
-> references, comments, or contexts: it is a lean runtime format.
+> references, comments, or contexts.
 
 ## Documentation
 

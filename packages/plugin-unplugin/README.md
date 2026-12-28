@@ -14,6 +14,8 @@ pnpm add -D unplugin-saykit
 
 ## Usage
 
+Create a [SayKit config](https://saykit.js.org/core-concepts/configuration) and run `pnpm saykit extract` to generate the source catalogue. The plugin compiles those files and rewrites macros in your application. Run `pnpm saykit extract --watch` alongside the dev server to keep the catalogue in sync with your source.
+
 ```ts title="vite.config.ts"
 import saykit from 'unplugin-saykit/vite';
 import { defineConfig } from 'vite';

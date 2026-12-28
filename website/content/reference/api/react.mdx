@@ -11,13 +11,13 @@ import { SayProvider, useSay } from '@saykit/react/client'; // client only
 import { createWithSay, getSay, setSay } from '@saykit/react/server'; // server only
 ```
 
-The default `@saykit/react` import uses the `react-server` export condition to swap between the server and client implementations of `<Say>` automatically.
+The `@saykit/react` entry point uses the `react-server` export condition to swap between the server and client implementations of `<Say>` automatically.
 
 ## `@saykit/react`
 
 ### `<Say>`
 
-The primary translation component. Author content as children.
+Write the complete message as children. Keep inline elements inside `<Say>` so translators can move them with the surrounding text.
 
 ```tsx
 <Say>Hello, {name}!</Say>

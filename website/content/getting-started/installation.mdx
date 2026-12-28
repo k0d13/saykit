@@ -3,7 +3,12 @@ title: Installation
 description: Install SayKit and its supporting packages
 ---
 
-SayKit is split into a small core runtime and a set of optional packages for configuration, formatters, transformers, and framework integrations. Pick the pieces you need.
+Choose the commands for your framework below. If you already have a Vite app with plain JavaScript or TypeScript, install these packages and follow the [Vite guide](/integrations/vite).
+
+```sh
+pnpm add saykit
+pnpm add -D @saykit/config @saykit/format-po @saykit/transform-js unplugin-saykit
+```
 
 ## What to install
 
@@ -172,7 +177,11 @@ React integration. `<Say>`, `SayProvider`, `useSay`, `withSay`.
 </Card>
 
 <Card icon={<FileType2 />} title="@saykit/format-po">
-  Gettext PO formatter, the default for SayKit examples.
+  Gettext PO files with translator comments and source locations.
+</Card>
+
+<Card icon={<FileType2 />} title="@saykit/format-json" href="/core-concepts/formats">
+  Plain JSON, ARB and Chrome WebExtension catalogues.
 </Card>
 
 <Card icon={<FileType2 />} title="@saykit/transform-js / -jsx">
@@ -185,7 +194,7 @@ React integration. `<Say>`, `SayProvider`, `useSay`, `withSay`.
 
 A few packages have peer requirements worth knowing about:
 
-- `@saykit/react` peers `react` and `saykit`. The package uses the `react-server` export condition for server rendering, so React 18+ is required and React 19+ is recommended.
+- Install `react` and `saykit` alongside `@saykit/react`. For React Server Components, use a framework that supports the `react-server` export condition.
 - `@saykit/carbon` peers `@buape/carbon` and `saykit`.
 - `babel-plugin-saykit` expects `@babel/core`, except in Next.js, which does not need it.
 

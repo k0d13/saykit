@@ -12,17 +12,15 @@ declare const messages: Record<string, Message>;
 export default messages;
 ```
 
-`Message` is the compiled form of one message: data, not a function. The declaration is the same for every locale and never changes, so commit it and `tsc` passes on a fresh clone before anything is compiled. The module is a `.js` file, so no compiler flag such as `allowArbitraryExtensions` is needed.
+Commit the declaration if you want TypeScript to resolve imports before your first build. The generated JavaScript still has to exist when the app runs. A build plugin or `pnpm saykit compile` creates it.
 
-## Why generic?
+## What TypeScript checks
 
-The declaration is a plain `Record` rather than one key per id, on purpose:
+The declaration tells TypeScript that each value is a compiled `Message`. It cannot tell you whether a particular key exists, whether a translation is complete or whether a placeholder is spelled correctly.
 
-- Ids are content hashes, stable but not meant to be written by hand.
-- Your code writes macros, and the transform inserts the id. **Application code never references an id**, so there is nothing to type.
-- A per-id type would change on every extraction, and every one of those changes would show up in a diff.
+Most keys come from the transform. Even a [custom id](/core-concepts/messages#custom-ids) is a string key in this record. Adding a sentence therefore changes the catalogue without changing its type declaration.
 
-A [custom id](/core-concepts/messages#custom-ids) is just a readable key in the catalogue, and is looked up the same way.
+Use `pnpm saykit extract --check --untranslated` in CI if every locale must have a translation for every message. [CLI checks](/reference/cli#check-catalogues-without-changing-them) explain how fallback affects that decision.
 
 ## Next
 

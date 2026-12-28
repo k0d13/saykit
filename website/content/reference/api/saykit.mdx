@@ -30,7 +30,7 @@ const catalogue = createCatalogue({
 });
 ```
 
-The keys are the locales, in order, and the first is the fallback `match` resolves to. Each value is the messages, or a thunk producing them that is called the first time the locale is loaded. Throws if the record is empty. `options` is passed to every view; see [view options](#view-options). The catalogue is frozen.
+Pass at least one locale. Each value can be compiled messages or a loader function. The first key is the default when `match` finds no match. The catalogue is frozen and shares its [options](#view-options) with every view.
 
 ### `locales`
 
@@ -62,13 +62,13 @@ await Promise.all(catalogue.locales.map((locale) => catalogue.load(locale)));
 
 ### `match(...guesses)`
 
-The best supported locale for one or more guesses. Each guess is a string, `null`, `undefined`, or an array of those; nullish and empty values are skipped, so cookie and header values can be passed straight in.
+The best supported locale for one or more guesses. Each guess is a string, `null`, `undefined`, or an array of those; nullish and empty values are skipped, so a missing cookie is safe to pass. Split an `Accept-Language` header into ordered tags first.
 
 ```ts
 catalogue.match(request.cookies.get('locale')?.value, ['fr-CA', 'en-US']);
 ```
 
-Tries an exact match, then the language (`fr-CA` → `fr`), then falls back to `locales[0]`.
+For each guess, SayKit checks the exact tag, then language and script, then language alone. Within a step, the first configured match wins. An earlier guess can beat a later exact match. If nothing matches, the result is `locales[0]`.
 
 ### Iteration
 
@@ -131,7 +131,7 @@ say.call({ id: 'abc123', _name: 'Ada' }); // → "Hello, Ada!"
 
 The descriptor names a message by `id`, or carries a compiled `message` itself, as for a lone `say.date(x)`. The other keys are values, read by the exact keys the compiled message names: an ICU `{name}` reads `_name`, and `call` strips nothing. In development a call carries both, so a message shows its source text before it is extracted. An id that is not in the view, with no message beside it, is written as given with a console warning.
 
-A message is compiled into a closure on its first call and cached on the view. A value that cannot be formatted, such as an invalid date, is written as given with a console warning.
+A view evaluates the compiled message using its locale and formatting options. A value that cannot be formatted, such as an invalid date, is written as given with a console warning.
 
 ## `createStore(catalogue, locale?)`
 

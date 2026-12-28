@@ -1,13 +1,20 @@
-# Custom formatter & transformer example
+# Deploy summaries from YAML and email templates
 
-A Node CLI that prints a deploy summary, built entirely on **extension points**: a hand-written
-YAML `Formatter` and a hand-written `Transformer` for a file type that is not JavaScript.
+The [formatter](./yaml-formatter.ts) reads and writes YAML catalogues. The [transformer](./email-transformer.ts) finds messages in `.email` templates and turns each template into a module the CLI can import. You can use either piece independently.
 
-No `@saykit/format-*` or `@saykit/transform-jsx` package is involved in the interesting parts. If
-you need SayKit to read a format it does not ship, or to pull messages out of a file type it has
-never heard of, this is the example.
+## Run from the repository root
 
-## What it demonstrates
+```sh
+pnpm install
+pnpm build
+pnpm --filter custom-formatter-example extract
+pnpm --filter custom-formatter-example build
+pnpm --filter custom-formatter-example start
+
+LANG=fr_FR.UTF-8 pnpm --filter custom-formatter-example start   # in French
+```
+
+## Where to look
 
 | Concern                                                    | Where                  |
 | ---------------------------------------------------------- | ---------------------- |
@@ -40,9 +47,7 @@ id into `say.call({ id })` at the call site, and that is what the runtime looks 
 raw text instead produces a catalogue the runtime silently cannot read, and collides for two
 messages with the same text but different `context`.
 
-**Respect `existingContent`.** `stringify` is handed whatever is already on disk. Merge into it.
-The YAML formatter here carries forward any existing `translation`, so re-running `saykit extract`
-after a copy change does not wipe the other locales.
+**Preserve metadata when rewriting a file.** The YAML formatter reads `existingContent` to keep top-level fields. It reuses an existing translation only when the incoming message has none. Extraction itself leaves other languages' existing files alone.
 
 ## Writing a transformer
 
@@ -67,17 +72,16 @@ transformer here owns a plain-text template format:
 
 ```js
 export default function render(say, values = {}) {
-  return say.call({ id: 'a1b2c3d4', ...values });
+  const args = Object.fromEntries(
+    Object.entries(values).map(([name, value]) => ['_' + name, value]),
+  );
+  return say.call({ id: 'a1b2c3', ...args });
 }
 ```
 
-By the time the bundler looks at the file, it _is_ a module, so `import summary from
-'./templates/summary.email'` just works. TypeScript needs telling separately, which is what
-`src/templates.d.ts` is for; the transformer runs in the bundler, long after the type-checker.
+The id above is illustrative. The transformer uses `messageKey` to generate the real one. Callers pass `{ actor: 'Ada' }` and the generated function supplies `_actor`, the key the compiler uses for `{actor}`.
 
-Note the generated function takes a view as a parameter instead of importing one. A template should
-not decide which catalogue it belongs to, which keeps it compatible with the per-request
-`catalogue.locale(locale)` the server examples use.
+The bundler imports the generated module. [templates.d.ts](./src/templates.d.ts) tells TypeScript what that import returns. Passing a view to `render` lets the same template work with any loaded locale.
 
 ## Transformers compose
 
@@ -102,17 +106,6 @@ Note the `.ts`: the config is handed to the runtime as it sits, so specifiers ar
 and nothing rewrites the extension for you. That needs Node 22.18+ (or Bun, Deno, or `tsx`) to read
 TypeScript. Bare specifiers work too, so a formatter you intend to reuse across projects can just as
 well be a published package.
-
-## Running it
-
-```sh
-pnpm install
-pnpm --filter custom-formatter-example extract
-pnpm --filter custom-formatter-example build
-pnpm --filter custom-formatter-example start
-
-LANG=fr_FR.UTF-8 pnpm --filter custom-formatter-example start   # in French
-```
 
 Further reading: the [custom formatter](../../website/content/guides/custom-formatter.mdx) and
 [custom transformer](../../website/content/guides/custom-transformer.mdx) guides.

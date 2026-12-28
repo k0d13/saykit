@@ -9,7 +9,7 @@ Extracts and rewrites SayKit macros in `.js`, `.cjs`, `.mjs`, `.ts`, `.mts`, and
 ## Install
 
 ```sh
-pnpm add -D @saykit/transform-js
+pnpm add -D @saykit/config @saykit/transform-js
 ```
 
 ## Usage
@@ -18,6 +18,7 @@ pnpm add -D @saykit/transform-js
 import js from '@saykit/transform-js';
 
 // inside a bucket:
+include: ['src/**/*.ts'],
 transformer: js(),
 ```
 
@@ -28,6 +29,7 @@ import js from '@saykit/transform-js';
 import jsx from '@saykit/transform-jsx';
 
 // inside a bucket:
+include: ['src/**/*.{ts,tsx}'],
 transformer: [js(), jsx()],
 ```
 

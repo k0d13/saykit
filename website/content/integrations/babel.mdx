@@ -3,11 +3,12 @@ title: Babel
 description: Use SayKit with React Native, Metro, Expo, or any Babel-driven pipeline
 ---
 
-`babel-plugin-saykit` is for builds that run Babel: React Native, Expo, or your own setup. It also has the wrapper for [Next.js](/integrations/nextjs), which needs no Babel. For anything else, use [`unplugin-saykit`](/integrations/vite).
+The Babel plugin rewrites macros. In Expo, the Metro wrapper also compiles catalogues. If you run Babel directly, compile the catalogues before building. For Next.js, follow the [Next.js wrapper guide](/integrations/nextjs).
 
 ## Install
 
 ```sh
+pnpm add saykit @saykit/react
 pnpm add -D babel-plugin-saykit @saykit/config @saykit/format-po @saykit/transform-js @saykit/transform-jsx
 ```
 

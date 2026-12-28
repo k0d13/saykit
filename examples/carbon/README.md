@@ -1,13 +1,25 @@
-# Carbon example
+# A Discord book club bot with Carbon
 
-A book-club Discord bot built on [`@buape/carbon`](https://github.com/buape/carbon), deployed to
-Cloudflare Workers, and localised with [`@saykit/carbon`](../../packages/integration-carbon).
+Discord needs every translation of a command name when you register it. When someone runs that command, the bot needs just one language for the reply. Compare the command constructor with the handler in [pick.ts](./src/commands/pick.ts).
 
-Discord is an unusual i18n target: a command's _definition_ is registered once and must carry every
-translation with it, while a command's _reply_ is rendered per interaction in one user's language.
-This example shows both halves.
+## Run from the repository root
 
-## What it demonstrates
+```sh
+cp examples/carbon/.dev.vars.example examples/carbon/.dev.vars   # fill in your bot's credentials
+pnpm install
+pnpm build
+pnpm --filter carbon-example dev       # wrangler dev
+```
+
+The build goes through `tsdown` with `unplugin-saykit/rolldown` (see `tsdown.config.ts`), the same
+plugin as the Vite examples, just a different adapter entry.
+
+> Only typechecking and the build are verified in this repo; actually talking to Discord needs a
+> registered application and a public URL.
+
+After changing source messages, run `pnpm --filter carbon-example extract` in a separate terminal.
+
+## Where to look
 
 | Concern                                                     | Where                         |
 | ----------------------------------------------------------- | ----------------------------- |
@@ -20,7 +32,7 @@ This example shows both halves.
 | `guild.say`: the **server's** `preferred_locale`            | `src/commands/announce.ts`    |
 | `say.plural` / `say.ordinal` / `say.select` outside React   | `leaderboard.ts`              |
 
-## Two overloads, because there are two kinds of object
+## When to pass a function to `withSay`
 
 ```ts
 class PickCommand extends withSay(Command) {
@@ -54,32 +66,16 @@ person who ran the command. That is right for ephemeral replies and modals.
 whole channel: `/announce` posts in the server's language because it would be strange for a public
 notice to appear in Japanese only because the person who triggered it reads Japanese.
 
-Both are views off the same catalogue, and a view cannot be changed, so a view can disturb neither the
-catalogue nor the other view.
+Both views are immutable. Formatting an announcement in the server’s language leaves the user’s reply unchanged.
 
 ## Locale codes
 
 `saykit.config.ts` uses Discord's own codes (`en-US`, `fr`, `de`, `ja`) rather than bare language
 tags. Discord sends those exact strings, so `catalogue.match` lands an exact hit instead of falling back
-to prefix matching.
+to a broader language match.
 
 `src/i18n.ts` writes `en-US` first, so it is the catalogue's default locale. That is not for
 rendering: it decides which locale becomes the _default_ name and description when the command
 definitions are built, with the others attached as localisations.
-
-## Running it
-
-```sh
-cp examples/carbon/.dev.vars.example examples/carbon/.dev.vars   # fill in your bot's credentials
-pnpm install
-pnpm --filter carbon-example dev       # wrangler dev
-pnpm --filter carbon-example extract   # after editing any message
-```
-
-The build goes through `tsdown` with `unplugin-saykit/rolldown` (see `tsdown.config.ts`), the same
-plugin as the Vite examples, just a different adapter entry.
-
-> Only typechecking and the build are verified in this repo; actually talking to Discord needs a
-> registered application and a public URL.
 
 Further reading: the [Carbon integration docs](../../website/content/integrations/carbon.mdx).

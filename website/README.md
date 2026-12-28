@@ -1,45 +1,23 @@
-# website
+# SayKit documentation
 
-This is a Next.js application generated with
-[Create Fumadocs](https://github.com/fuma-nama/fumadocs).
+Run these commands from the repository root, then open [the quickstart](http://localhost:3000/getting-started/quickstart).
 
-Run development server:
-
-```bash
-npm run dev
-# or
-pnpm dev
-# or
-yarn dev
+```sh
+pnpm install
+pnpm build
+pnpm --filter website dev
 ```
 
-Open http://localhost:3000 with your browser to see the result.
+## Edit a guide
 
-## Explore
+1. Find the page under [content](./content). Each MDX file starts with a title and description.
+2. For a new page, add its filename without `.mdx` to the section's `meta.json`. The URL follows the path under `content`, for example `/integrations/vue`.
+3. Check the page in the sidebar and follow its links. Compare code samples with the corresponding [example app](../examples).
+4. Run `pnpm --filter website types:check` and `pnpm --filter website build` before publishing.
 
-In the project, you can see:
+## Where the site reads content
 
-- `lib/source.ts`: Code for content source adapter, [`loader()`](https://fumadocs.dev/docs/headless/source-api) provides the interface to access your content.
-- `lib/layout.shared.tsx`: Shared options for layouts, optional but preferred to keep.
-
-| Route                     | Description                                            |
-| ------------------------- | ------------------------------------------------------ |
-| `app/(home)`              | The route group for your landing page and other pages. |
-| `app/docs`                | The documentation layout and pages.                    |
-| `app/api/search/route.ts` | The Route Handler for search.                          |
-
-### Fumadocs MDX
-
-The content collection is defined in `lib/source.ts`, where you can customise different options like frontmatter schema.
-
-Read the [Introduction](https://fumadocs.dev/docs/mdx) for further details.
-
-## Learn More
-
-To learn more about Next.js and Fumadocs, take a look at the following
-resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js
-  features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-- [Fumadocs](https://fumadocs.dev) - learn about Fumadocs
+- [Content loader](./lib/source.ts) supplies the page tree.
+- [Documentation routes](./app/%28docs%29) render the guides and reference pages.
+- [Home and playground](./app/%28home%29) live outside the docs layout.
+- [Search](./app/api/search/route.ts) and [plain text export](./app/llms-full.txt/route.ts) expose the same documentation.

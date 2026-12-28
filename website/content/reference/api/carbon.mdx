@@ -9,7 +9,7 @@ import { createWithSay, SayPlugin } from '@saykit/carbon';
 
 ## `SayPlugin`
 
-A Carbon `Plugin` that registers a shared `Catalogue` globally and applies the interaction- and guild-level extensions.
+Register this plugin when creating the Carbon client. It makes the shared catalogue available to `interaction.say` and `guild.say`. Load all command locales before constructing commands.
 
 ```ts
 import { Client } from '@buape/carbon';

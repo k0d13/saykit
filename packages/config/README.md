@@ -9,7 +9,7 @@ Provides the `defineConfig` helper, `loadConfig` for build tools, and the `sayki
 ## Install
 
 ```sh
-pnpm add -D @saykit/config
+pnpm add -D @saykit/config @saykit/format-po @saykit/transform-js
 ```
 
 ## Configuration
@@ -20,12 +20,11 @@ import po from '@saykit/format-po';
 import js from '@saykit/transform-js';
 
 export default defineConfig({
-  locales: ['en', 'fr'],
+  locales: ['en', 'en-GB', 'en-NZ', 'fr'],
   // Optional per-locale fallback chains, most specific first. The source locale
   // (the first entry in `locales`) is always the final fallback.
   fallbackLocales: {
     'en-NZ': ['en-GB'],
-    'es-MX': 'es',
   },
   buckets: [
     {
@@ -48,19 +47,11 @@ saykit compile           # compile catalogues to {locale}.js modules
 saykit clean             # prune dead entries from other locales
 ```
 
-Extraction only writes the **source** locale (the first entry in `locales`). Locales that don't
-have a file yet are bootstrapped with an empty, header-only catalogue so a TMS can register them;
-existing translation files are left untouched. Translated content is owned by your TMS.
+Run `pnpm saykit extract` after editing source messages. It regenerates `en.po`, creates any missing locale files and compiles all four locales. Existing translations stay intact. Here, a missing New Zealand translation falls back to British English and then to the source.
 
-`saykit compile` (which `extract` also runs) writes a `{locale}.js` beside each catalogue, filled
-from its fallback chain so an untranslated key resolves to a fallback locale and ultimately the
-source string. The build plugins compile too, when they start and in dev on every catalogue
-change, so `saykit compile` is only for setups without one, such as plain `babel`. Ignore the `.js`
-modules in git; commit the `{locale}.d.ts` beside them.
+Commit the PO files and generated `.d.ts` files. Ignore the generated `.js` if your build compiles the catalogues.
 
-`saykit clean` only ever subtracts from non-source locales: it drops entries that no longer exist in
-the source catalogue and entries with an empty translation, and leaves everything else exactly as it
-is. It never adds source keys to a locale file, that stays your TMS's job.
+Run `pnpm saykit clean` **after extraction**. It compares translations with the source catalogue on disk, removes obsolete keys and empty translations, then writes the remaining entries through the formatter.
 
 `saykit extract --check` extracts in memory and writes nothing. It exits with 1 and lists the
 messages that would be added (`+`), removed (`-`) or updated (`~`) when the source catalogue is out
@@ -72,7 +63,7 @@ of date, or when a locale file would be created. Two flags make it stricter for 
 
 ## Programmatic use
 
-`defineConfig` is a typed identity; `loadConfig` finds `saykit.config.*` in `cwd`, validates it and returns the config with its operations. Relative paths in the config resolve against the config's folder.
+`defineConfig` is a typed identity; `loadConfig` finds `saykit.config.*` in `cwd` or the nearest parent containing one, validates it and returns the config with its operations. Relative paths in the config resolve against the config's folder.
 
 ```ts
 import { loadConfig } from '@saykit/config';
@@ -91,4 +82,4 @@ The message IR for transform authors lives in `@saykit/config/messages`.
 
 ## Documentation
 
-Full configuration guide and CLI reference at [saykit.js.org](https://saykit.js.org).
+[Configuration](https://saykit.js.org/core-concepts/configuration) · [CLI reference](https://saykit.js.org/reference/cli)

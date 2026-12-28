@@ -3,7 +3,7 @@ title: Architecture
 description: How SayKit's runtime, config, transformers, formatters, and plugins fit together
 ---
 
-SayKit is a few small pieces that compose. Everything else in the docs hangs off this picture.
+When you write a greeting, SayKit needs to do two things with it. It puts the sentence in a file for translators and replaces the original template with a lookup in your app. Both use the same message key.
 
 ## The pieces
 
@@ -28,7 +28,7 @@ import { Code2, Cog, Wand2, FileType2, Plug } from 'lucide-react';
   <Card
     icon={<FileType2 />}
     title="Formatter"
-    description="Reads and writes a catalogue format, PO by default."
+    description="Reads and writes the format you choose, such as PO or JSON."
   />
   <Card
     icon={<Plug />}
@@ -40,26 +40,19 @@ import { Code2, Cog, Wand2, FileType2, Plug } from 'lucide-react';
 ## How they fit together
 
 ```text
- source.ts ──saykit extract──▶ locales/en.po ──saykit plugin──▶ locales/en.js
- (macros)    transformer +     (translators     formatter +       (data your
-              formatter         edit these)      ICU compiler       app imports)
+say`Hello, ${name}!`  →  en.po  →  en.js
+                         fr.po  →  fr.js
 
- source.ts ──bundler + saykit plugin──▶ say.call({ id: 'Zk1aQv', _name: name })
+say`Hello, ${name}!`  →  say.call({ id: '3eEmBT', _name: name })
 ```
 
-1. **Extract.** The CLI walks each bucket's files, the transformer finds the macros, and the formatter writes the **source** locale's catalogue. Other locales are never touched, so translations are never overwritten.
-2. **Compile.** The CLI reads each locale's catalogue, fills untranslated keys from its fallback chain, and compiles every ICU message to data with its number and date formats resolved. The build plugin does this when the build starts and again in dev whenever a catalogue changes; `extract` ends by doing it, and `saykit compile` does it alone.
-3. **Build.** The plugin rewrites each macro into a `say.call(...)` with the message's id and values. A locale module is an ordinary `.js` import your bundler already knows how to load, split and hot-reload.
+1. **Extract.** The transformer finds the greeting. The formatter writes `Hello, {name}!` to the source catalogue and creates empty files for new languages. Translators edit the other catalogues.
+2. **Compile.** SayKit fills missing translations from the fallback chain and writes one JavaScript module per locale. Extraction includes this step. You can also run `saykit compile` directly.
+3. **Build.** The plugin rewrites the greeting into the lookup above. Your app imports the compiled messages and supplies `name` when it renders.
 
 ## Identifiers
 
-Every message gets a **6-character hash** of its ICU text and context:
-
-```text
-sha256("Hello, {name}!" + context)  →  "Zk1aQv"
-```
-
-The same text and context always give the same id, so moving a message between files or reformatting it changes nothing. A [descriptor](/core-concepts/messages#descriptors) can set a readable id instead.
+Without an explicit id, SayKit generates a six-character key from the ICU text and context. Moving a message to another file changes its reference but keeps its key. Editing the sentence changes the key. A [custom id](/core-concepts/messages#custom-ids) keeps the same key through wording changes.
 
 ## What ships
 

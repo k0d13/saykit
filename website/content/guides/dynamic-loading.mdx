@@ -3,12 +3,11 @@ title: Dynamic loading
 description: Load locale catalogues lazily to keep bundles small
 ---
 
-Each locale in a catalogue is either:
+If most readers use one language, you can avoid downloading every translation on the first visit. Choose a loading strategy for each locale.
 
-- **Inline**: the imported messages. Bundled, and ready synchronously.
-- **A thunk**: a function producing them, usually a dynamic `import()`. Its own chunk, loaded the first time it is needed.
-
-Inline suits a few locales, servers and CLIs. Thunks suit many locales and browser apps, at the cost of an async switch. Most apps mix the two.
+- **Inline** the messages if you need them immediately.
+- **Load on demand** with a function that returns a dynamic import. This lets your bundler split the language into a separate chunk.
+- **Mix both** when you want a default language ready at startup.
 
 ## Inline
 
@@ -22,9 +21,11 @@ export const catalogue = createCatalogue({ en, fr });
 
 `catalogue.locale('fr')` is synchronous, with no loading state.
 
-## Thunks
+## Load on demand
 
 ```ts title="src/i18n.ts"
+import { createCatalogue } from 'saykit';
+
 export const catalogue = createCatalogue({
   en: () => import('./locales/en.js'),
   fr: () => import('./locales/fr.js'),
@@ -34,13 +35,14 @@ export const catalogue = createCatalogue({
 const say = await catalogue.load('fr');
 ```
 
-The catalogue reads the messages off the module's default export, so there is nothing to unwrap. One thunk per locale, rather than one function taking a locale, keeps every import a literal the bundler can see, so the shipped locales are decided at build time. The modules are ordinary `.js`, so this works the same under every plugin.
+Write a literal import path for each language so the bundler can discover the files. SayKit reads the default export for you.
 
 ## Hybrid
 
-Inline the source locale and lazy-load the rest, so the first render is synchronous:
+Here, English is ready immediately. If the visitor prefers French or Japanese, load that language before creating the store.
 
 ```ts title="src/i18n.ts"
+import { createCatalogue } from 'saykit';
 import en from './locales/en.js';
 
 export const catalogue = createCatalogue({
@@ -53,6 +55,8 @@ export const catalogue = createCatalogue({
 In a browser, a [store](/core-concepts/runtime#switching-locale) loads and switches in one step with `store.set(locale)`. If the starting locale is lazy, load it before creating the store:
 
 ```ts
+import { createStore } from 'saykit';
+
 const initial = catalogue.match(navigator.languages);
 await catalogue.load(initial);
 export const store = createStore(catalogue, initial);
@@ -66,7 +70,7 @@ export const store = createStore(catalogue, initial);
 </a>
 ```
 
-`load()` is safe to call repeatedly: a loaded locale returns synchronously, overlapping loads share one call, and only a failed thunk is called again.
+`load()` is safe to call repeatedly: a loaded locale returns synchronously, overlapping loads share one call, and a failed import can be retried.
 
 ## Server-side
 
@@ -84,7 +88,7 @@ To pay every import once at boot instead:
 await Promise.all(catalogue.locales.map((locale) => catalogue.load(locale)));
 ```
 
-A thunk can also return the messages synchronously, in which case `load()` returns the view rather than a promise.
+A loader function can also return the messages synchronously, in which case `load()` returns the view rather than a promise.
 
 ## Next
 

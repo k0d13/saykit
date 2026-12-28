@@ -3,7 +3,7 @@ title: Configuration
 description: The saykit.config.ts file, locales, buckets, formatters, transformers
 ---
 
-Every SayKit project has a `saykit.config.ts` (or `.js`) at its root: the locales, which files to extract from, and where translations live.
+Start with a `saykit.config.ts` file in your project root. This configuration reads TypeScript and TSX files, treats English as the source language and writes one PO file per locale.
 
 ```ts title="saykit.config.ts"
 import { defineConfig } from '@saykit/config';
@@ -28,7 +28,7 @@ export default defineConfig({
 
 ## Loading
 
-The CLI and plugins search up from the working directory for `saykit.config.{ts,mts,cts,js,mjs,cjs}`. The file runs as it is on disk, so relative imports resolve against it. Relative paths inside the config (`include`, `exclude`, `output`) resolve against its folder, not the working directory:
+The CLI and plugins search up from the working directory for `saykit.config.{js,cjs,mjs,ts,mts,cts}`. The file runs as it is on disk, so relative imports resolve against it. Relative paths inside the config (`include`, `exclude`, `output`) resolve against its folder, not the working directory:
 
 ```ts title="saykit.config.ts"
 import { yaml } from './yaml-formatter.ts';
@@ -64,7 +64,7 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
 
 Locales are plain strings, BCP 47 or otherwise; whatever you write is the key everywhere.
 
-The first is the **source locale**: the language your code is written in, and the only catalogue [extraction](/core-concepts/extraction) writes. Other locales are left to your translators or TMS.
+The first entry is the **source locale**, the language you write in. [Extraction](/core-concepts/extraction) regenerates that catalogue and creates missing locale files. Translators maintain the other catalogues.
 
 <Callout type="warn">
   Reordering `locales` so another entry is first makes SayKit treat your source messages as that
@@ -86,11 +86,11 @@ export default defineConfig({
 });
 ```
 
-The chain is merged at compile time, so the runtime still loads one module per locale and never sees a missing message.
+SayKit merges the chain at compile time. The app only imports `en-NZ.js` to get the New Zealand translations and their fallbacks.
 
 ## Buckets
 
-A bucket is "these files in, this catalogue out". Most projects have one; add more when parts of the app want their own files, such as transactional emails beside a UI.
+A bucket groups source files that share one set of catalogues. Start with one bucket. If a different team translates your emails, add a second bucket with its own source patterns and output path.
 
 <TypeTable
   type={{

@@ -9,7 +9,9 @@ description: How the saykit CLI scans your source and produces translation files
 pnpm saykit extract
 ```
 
-For each bucket it globs `include` (minus `exclude`), has each transformer extract the messages, merges identical text and context into one entry with every source reference, and hashes an id for each message without a custom one. The result:
+For each bucket, SayKit scans the files matched by `include`, skips those matched by `exclude` and runs the matching transformers. It groups messages by id. Without a custom id, it uses a hash of the text and context.
+
+When several files use the same key, one entry collects their comments and source references. For a project with English and French PO files, the result looks like this.
 
 ```
 src/locales/
@@ -28,10 +30,10 @@ The `.po` is what translators edit. The `.js` is build output: the build plugin 
 Extraction writes **only** the source locale, the first in `locales`:
 
 - The source catalogue is regenerated on every run.
-- A locale with **no file** gets an empty, header-only one, so a TMS like Weblate can register it.
+- A locale with **no file** gets an empty, header-only one, so a translation management system like Weblate can register it.
 - A locale that **has a file** is never touched: no keys added, none removed.
 
-So changing a string touches one file, and translators' work is never overwritten.
+For example, changing “Pay” to “Pay now” updates the source file. It leaves the old French entry in place for review. If you use generated keys, the new wording has a new key.
 
 ### Fallback at compile time
 
@@ -47,7 +49,7 @@ The chain is merged into the compiled module, so the app still imports one modul
 
 ### Pruning other locales
 
-If your TMS does not tidy up, [`saykit clean`](/reference/cli#saykit-clean) removes entries that are no longer in the source, and entries that were never translated. It never adds anything.
+Run extraction first, then review the changes from [`saykit clean`](/reference/cli#saykit-clean). It removes keys absent from the source catalogue on disk and entries with empty translations. It leaves nonempty fuzzy translations available for review.
 
 ## Watch mode
 

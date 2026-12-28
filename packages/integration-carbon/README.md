@@ -12,7 +12,21 @@ Registers a shared catalogue with your Carbon client, helps command and componen
 pnpm add @saykit/carbon saykit @buape/carbon
 ```
 
-## Usage
+## Set up the catalogue
+
+Compile the catalogues before registering commands. A command needs a view for every locale, so load all of them first.
+
+```ts title="src/i18n.ts"
+import { createWithSay } from '@saykit/carbon';
+import { createCatalogue } from 'saykit';
+import en from './locales/en-US.js';
+import fr from './locales/fr.js';
+
+export const catalogue = createCatalogue({ 'en-US': en, fr });
+export const withSay = createWithSay(catalogue);
+```
+
+## Register a command
 
 ```ts
 import { Client, Command, type CommandInteraction } from '@buape/carbon';

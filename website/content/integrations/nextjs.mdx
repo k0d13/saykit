@@ -3,7 +3,7 @@ title: Next.js
 description: Use SayKit with the Next.js App Router, in server and client components
 ---
 
-SayKit runs in Next.js through one config wrapper. Server and client components share the same catalogue and the same `<Say>`.
+The Next.js wrapper compiles catalogues and transforms macros. Your route chooses a language for each request. Server Components read that choice through `getSay()`, and `SayProvider` passes the selected messages to Client Components.
 
 ## Install
 

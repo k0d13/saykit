@@ -1,24 +1,31 @@
-# Next.js example
+# A coffee shop with the Next.js App Router
 
-A small coffee storefront on the Next.js App Router, localised with
-[`@saykit/react`](../../packages/integration-react) and
-[`babel-plugin-saykit`](../../packages/plugin-babel).
+Follow a product from its server-rendered description to the client-side basket button. Both use `<Say>`. The route layout gives them the same locale and compiled messages.
 
-This is the example to read if you care about **React Server Components**: it renders messages on
-the server _and_ in client islands, from a single catalogue serialised across the boundary exactly
-once.
+## Run from the repository root
 
-## What it demonstrates
+```sh
+pnpm install
+pnpm build
+pnpm --filter nextjs-example dev
+```
 
-| Concern                                                                                    | Where                                    |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `withSay`, establishing the view for a route segment                                       | `layout.tsx`, `page.tsx`                 |
-| `getSay()` inside a plain server component                                                 | `src/app/[locale]/product-card.tsx`      |
-| `SayProvider` at the root, taking its props from the scope                                 | `src/app/[locale]/layout.tsx`            |
-| `<Say>` in a **client** component                                                          | `add-to-cart.tsx`, `locale-switcher.tsx` |
-| `generateStaticParams` from iterating a `Catalogue`, whose values are locale-bound `View`s | `src/app/[locale]/layout.tsx`            |
-| Locale detection: path → cookie → `Accept-Language`                                        | `src/proxy.ts`                           |
-| SayKit wiring                                                                              | `next.config.mjs`                        |
+Visit `/` for English (served by rewrite), `/fr`, or `/pl`. The chosen locale is persisted in the
+`x-preferred-locale` cookie, so a later visit to `/` redirects accordingly.
+
+After changing source messages, run `pnpm --filter nextjs-example extract` in a separate terminal.
+
+## Where to look
+
+| Concern                                                    | Where                                    |
+| ---------------------------------------------------------- | ---------------------------------------- |
+| `withSay`, establishing the view for a route segment       | `layout.tsx`, `page.tsx`                 |
+| `getSay()` inside a plain server component                 | `src/app/[locale]/product-card.tsx`      |
+| `SayProvider` at the root, taking its props from the scope | `src/app/[locale]/layout.tsx`            |
+| `<Say>` in a **client** component                          | `add-to-cart.tsx`, `locale-switcher.tsx` |
+| `generateStaticParams` maps over `catalogue.locales`       | `src/app/[locale]/layout.tsx`            |
+| Locale detection: path → cookie → `Accept-Language`        | `src/proxy.ts`                           |
+| SayKit wiring                                              | `next.config.mjs`                        |
 
 ## The server/client split
 
@@ -37,17 +44,11 @@ The component you write is identical in both cases:
 </Say>
 ```
 
-Because both halves are fed from the same view, with the client provider reading its locale and
-messages straight off it, server output and client hydration cannot disagree about which locale is
-active. Messages compile to data rather than to functions, so they cross the boundary as the JSON
-they already are.
+The provider reads the current view on the server and passes its locale and compiled messages to the client. Since those messages are data, React can serialise them.
 
-## Why `src/config.ts` exists separately
+## Why keep the locale list separate?
 
-`src/i18n.ts` is marked `server-only` and imports all three catalogues. The middleware and the
-locale `<select>` only need the _list_ of locale codes, so that lives in `src/config.ts` on its own.
-Importing `i18n.ts` from either would drag the catalogues into the edge bundle and break the client
-build.
+The [proxy](./src/proxy.ts) and the language picker both need the locale codes in [config.ts](./src/config.ts). Importing [i18n.ts](./src/i18n.ts) in the picker would also pull in a server-only module.
 
 ## Build setup
 
@@ -64,17 +65,6 @@ webpack, so there is no `.babelrc`.
 `import en from './locales/en.js'` is an ordinary import of a module compiled from `en.po`.
 `withSayKit` compiles every locale before Next builds anything, and under `next dev` recompiles
 whenever a catalogue changes.
-
-## Running it
-
-```sh
-pnpm install
-pnpm --filter nextjs-example dev
-pnpm --filter nextjs-example extract   # after editing any message
-```
-
-Visit `/` for English (served by rewrite), `/fr`, or `/pl`. The chosen locale is persisted in the
-`x-preferred-locale` cookie, so a later visit to `/` redirects accordingly.
 
 Further reading: the [Next.js integration docs](../../website/content/integrations/nextjs.mdx) and the
 [React integration docs](../../website/content/integrations/react.mdx).

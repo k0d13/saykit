@@ -21,7 +21,7 @@ import { withSayKit } from 'babel-plugin-saykit/next';
 export default withSayKit({});
 ```
 
-That is all: macros are rewritten by a loader, so Next.js keeps compiling with SWC and needs no `.babelrc`.
+The loader rewrites macros before SWC runs. Keep your existing Next.js options inside `withSayKit(...)`.
 
 ### Babel
 
@@ -37,14 +37,15 @@ export default {
 };
 ```
 
-The plugin rewrites macros. For Metro, wrap the config with `withSayKit`, which compiles catalogues to ordinary `.js` modules before anything is bundled and recompiles them in dev:
+The plugin rewrites macros. For Expo, wrap the config with `withSayKit`, which compiles catalogues to ordinary `.js` modules before anything is bundled and recompiles them in dev:
 
 ```js title="metro.config.js"
+const { getDefaultConfig } = require('expo/metro-config');
 const { withSayKit } = require('babel-plugin-saykit/metro');
 module.exports = withSayKit(getDefaultConfig(__dirname));
 ```
 
-With plain Babel, run `saykit compile` before building.
+With plain Babel, run `pnpm saykit compile` before building. Include generated `.js` files in the build so Node can find them beside your output. See the [Babel example](https://github.com/k0d13/saykit/tree/main/examples/babel).
 
 ## Documentation
 

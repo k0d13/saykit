@@ -1,18 +1,30 @@
-# Browser extension example
+# A reading time extension for Chrome
 
-A Manifest V3 Chrome extension that estimates a page's reading time, localised with
-[`@saykit/format-json`](../../packages/format-json)'s `webextension` dialect.
+Chrome reads the extension name from `_locales`. The popup uses SayKit to format reading times. Both use the translations in the same `messages.json` files.
 
-This is the example for **making SayKit write files in a layout something else already owns**.
+## Run from the repository root
 
-## What it demonstrates
+```sh
+pnpm install
+pnpm build
+pnpm --filter browser-extension-example build
+```
+
+Then load `examples/browser-extension` as an unpacked extension in `chrome://extensions` with
+Developer Mode on. `pnpm --filter browser-extension-example dev` rebuilds on change.
+
+> Only typechecking and the build are verified in this repo; loading it in Chrome is manual.
+
+After changing source messages, run `pnpm --filter browser-extension-example extract` in a separate terminal.
+
+## Where to look
 
 | Concern                                                         | Where              |
 | --------------------------------------------------------------- | ------------------ |
 | `json({ dialect: 'webextension' })`                             | `saykit.config.ts` |
 | `{locale}` used as a **directory**, not a filename              | `saykit.config.ts` |
 | Bucket-declared `messages` for the keys the manifest references | `saykit.config.ts` |
-| `chrome.i18n.getUILanguage()` + `catalogue.match`               | `src/i18n.ts`      |
+| `chrome.i18n.getUILanguage()` + `catalogue.match`               | `src/popup.ts`     |
 | Keeping the catalogue out of the content script                 | `src/content.ts`   |
 
 ## Writing straight into `_locales/`
@@ -51,9 +63,7 @@ write the key by hand:
 { "name": "__MSG_extensionName__" }
 ```
 
-Extraction only ever sees JavaScript, and the manifest is not code, so nothing in `src/` would put
-those strings in the catalogue. They are declared on the bucket instead, where the record key _is_
-the id:
+This bucket scans the TypeScript files in `src`, so it won't find strings in `manifest.json`. Declare them on the bucket, using each manifest key as the message id.
 
 ```ts
 messages: {
@@ -69,21 +79,6 @@ email subject, and let everything with a real call site stay hashed.
 
 ## Two i18n systems, one catalogue
 
-Chrome's own `chrome.i18n.getMessage()` and SayKit's runtime both read these files, but they are
-not interchangeable: `chrome.i18n` has no ICU support, so it cannot render the plural forms this
-popup relies on. The split used here is the practical one: Chrome reads the catalogue for
-_manifest_ strings, SayKit reads it for everything at runtime.
-
-## Running it
-
-```sh
-pnpm install
-pnpm --filter browser-extension-example build
-```
-
-Then load `examples/browser-extension` as an unpacked extension in `chrome://extensions` with
-Developer Mode on. `pnpm --filter browser-extension-example dev` rebuilds on change.
-
-> Only typechecking and the build are verified in this repo; loading it in Chrome is manual.
+Chrome reads the manifest strings from `messages.json`. The popup imports the compiled `messages.js` beside it so SayKit can handle ICU plurals. Chrome's `getMessage()` cannot evaluate those expressions.
 
 Further reading: [message formats](../../website/content/core-concepts/formats.mdx).

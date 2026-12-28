@@ -3,7 +3,7 @@ title: Formats
 description: PO, JSON, and other translation file formats, and how to write your own
 ---
 
-A **formatter** reads and writes one catalogue format. The CLI uses it to write the source catalogue on `extract`, and to read every catalogue on `compile`; your app never sees it.
+Choose a formatter for each bucket. It determines what translators see on disk. Your application imports the compiled JavaScript module whichever format you choose.
 
 ```ts title="saykit.config.ts"
 import po from '@saykit/format-po';
@@ -16,7 +16,7 @@ buckets: [
 ];
 ```
 
-**PO** (Gettext) is the default, and the format most translation tools already speak. **JSON** ([`@saykit/format-json`](https://github.com/k0d13/saykit/tree/main/packages/format-json)) is there for projects that want plain JSON, ARB or WebExtension files.
+Choose **PO** for Gettext tools or **JSON** for plain dictionaries, ARB and WebExtension files.
 
 ## PO
 
@@ -36,19 +36,19 @@ msgstr ""
 msgid "Hello, {name}!"
 msgstr "Bonjour, {name} !"
 
-msgid "Inbox"
 msgctxt "noun"
+msgid "Inbox"
 msgstr "Boîte de réception"
 ```
 
 Each entry has:
 
 - `msgid`, the source string (or ICU MessageFormat for plural/select)
-- `msgstr`, the translation (empty for new entries)
+- `msgstr`, the translation. In the generated source catalogue this usually matches `msgid`
 - `msgctxt`, the descriptor's context, if any
 - `#.`, translator comments (from `// TRANSLATORS:` lines)
 - `#:`, source references (file:line)
-- `#. id:xxxx`, SayKit's stable id (for messages without a custom id)
+- `#. id:xxxx`, the explicit id from a message descriptor. Keep this comment when translating an entry with a custom id.
 
 PO is readable, diffs line by line, and is understood natively by POEdit, Crowdin, Lokalise, Weblate and Transifex.
 

@@ -3,14 +3,14 @@ title: Messages
 description: Authoring translatable text, templates, plurals, ordinals, select, and descriptors
 ---
 
-Almost everything you write is one of:
+Keep each sentence together, including the values and links it contains. A translator can then change the word order. Choose the syntax that fits where you render the sentence.
 
 - a `` say`...` `` tagged template
 - a `say.plural(...)`, `say.ordinal(...)`, or `say.select(...)` call
 - a `say.number(...)`, `say.date(...)`, or `say.time(...)` fragment inside one of those
 - a `<Say>...</Say>` JSX element (with `<Say.Plural>`, `<Say.Ordinal>`, `<Say.Select>`, `<Say.Number>`, `<Say.Date>`, `<Say.Time>`)
 
-These are **macros**: a SayKit plugin rewrites them during the build, and everything in them is extracted for translation.
+These are **macros**. A build plugin rewrites them into runtime calls. Standalone formatting calls such as `say.date(today)` have no text to translate, so they compile directly into the call and do not add a catalogue entry.
 
 <Callout type="info">
   Macros need a SayKit plugin (`unplugin-saykit` or `babel-plugin-saykit`). Without one they throw
@@ -33,7 +33,7 @@ Hello, {name}!
 Your order of {quantity} {item} is ready!
 ```
 
-Each message gets a 6-character id hashed from its text and context, and its file and line are recorded for translators. The call site becomes `say.call({ id, _name: name })`: each value sits behind an underscore so it cannot collide with the descriptor's own keys.
+Unless you set a custom id, a message gets a 6-character id hashed from its text and context, and its file and line are recorded for translators. The call site becomes `say.call({ id, _name: name })`: each value sits behind an underscore so it cannot collide with the descriptor's own keys.
 
 SayKit transforms anything called `say`: the one from `useSay()`, `interaction.say`, `store.say`.
 

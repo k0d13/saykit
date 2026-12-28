@@ -1,17 +1,13 @@
-# Babel example
+# Run SayKit with Babel and Node
 
-SayKit compiled by **Babel and nothing else**: no bundler, no dev server, no loader.
-`pnpm build`, then `node dist/main.js`.
+The build has two jobs. `saykit compile` generates JavaScript from the PO files. Babel rewrites the macros and copies the compiled messages into `dist` so Node can import them directly.
 
-This exists to pin down what `babel-plugin-saykit` does on its own: rewrite the macros,
-and nothing else. Catalogues are compiled to `.js` modules by `saykit compile`, which Node
-imports directly. Every other example runs the plugin alongside a bundler, so this is the
-only one that would notice if the plugin started needing one.
-
-## Run
+## Run from the repository root
 
 ```sh
-pnpm start
+pnpm install
+pnpm build
+pnpm --filter babel-example start
 ```
 
 ```text

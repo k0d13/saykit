@@ -182,7 +182,7 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
 
 ## `loadConfig(options?)`
 
-Search up from `options.cwd` (default `process.cwd()`) for `saykit.config.{ts,mts,cts,js,mjs,cjs}`, load it, validate it and return a `SayKitConfig`. Throws a readable error if the file is missing or invalid. Configs exported without `defineConfig` are accepted.
+Search up from `options.cwd` (default `process.cwd()`) for `saykit.config.{js,cjs,mjs,ts,mts,cts}`, load it, validate it and return a `SayKitConfig`. Throws a readable error if the file is missing or invalid. Configs exported without `defineConfig` are accepted.
 
 ```ts
 const config = loadConfig();
@@ -200,10 +200,11 @@ The config is loaded from where it sits, so its relative imports and `import.met
 - `fileChanged(path)`, recompiles the buckets that read a changed catalogue, or returns `[]` for any other file
 - `watch()`, recompiles whenever a catalogue changes and returns a function that stops watching
 - `extract({ watch? })`, extracts from source, writes the source locale, adds missing locales and compiles; with `watch`, keeps going
-- `clean()`, prunes untranslated and stale entries from the other locales, as `saykit clean` does
+- `await check({ untranslated: true, orphaned: true })` scans without writing. Both flags are optional. The result is a `CheckResult[]` with one entry per affected catalogue, or `[]` when all checks pass. See [CLI checks](/reference/cli#check-catalogues-without-changing-them).
+- `clean()` removes empty translations and orphaned keys from non-source locales. Each `CleanResult` identifies the bucket, locale and number removed.
 - `transform(code, file, { development? })`, runs the matching bucket's transformer and returns `{ code, map? }`, or `undefined` if no bucket includes the file. Accepts absolute or root-relative paths and ignores a `?query`. `development` makes each call carry its message as well as its id, and defaults to whether `NODE_ENV` is `development` or `test`
 
-`compile`, `fileChanged` and `watch` return `CompiledModule`s: `{ bucket, locale, path, sources, count, written }`. `sources` lists the catalogue files read, most specific first, for a bundler's `addWatchFile`. Library calls only log errors; the CLI adds its own progress output.
+`watch()` returns a stop function. Both `compile()` and `fileChanged(path)` return arrays of `CompiledModule` objects. Each entry has the fields `{ bucket, locale, path, sources, count, written }`. `sources` lists the catalogue files read, most specific first, for a bundler's `addWatchFile`. Library calls only log errors; the CLI adds its own progress output.
 
 ## `messageKey(message)`
 

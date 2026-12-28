@@ -3,13 +3,9 @@ title: Carbon
 description: Use SayKit with Carbon, localise Discord commands, components, and replies
 ---
 
-[Carbon](https://carbon.buape.com) is a Discord bot framework. `@saykit/carbon` is its SayKit integration:
+Discord needs all the translated command names and descriptions at registration time. A reply usually needs just one language. [Carbon](https://carbon.buape.com) bots use `createWithSay` for command definitions and `SayPlugin` for the views available during an interaction.
 
-- registers a shared catalogue with your Carbon client
-- helps command, component, and modal classes expose translated metadata
-- adds locale-aware `interaction.say` and `guild.say` properties
-
-The result: commands appear in Discord's localised UI per user, and replies match the user's locale.
+Use `interaction.say` for the person running the command and `guild.say` for a server-wide announcement.
 
 ## Install
 

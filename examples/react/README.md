@@ -1,15 +1,23 @@
-# React example
+# A task board in React
 
-A task board single-page app built on [`@saykit/react`](../../packages/integration-react),
-Vite, and [`unplugin-saykit`](../../packages/plugin-unplugin). Client-side only, with no SSR and no
-routing, so the React integration itself stays in focus.
+Switch languages with the network panel open. Vite loads the selected language on demand. Switch back to see the catalogue reuse the view it already has.
 
-## What it demonstrates
+## Run from the repository root
+
+```sh
+pnpm install
+pnpm build
+pnpm --filter react-example dev
+```
+
+After changing source messages, run `pnpm --filter react-example extract` in a separate terminal.
+
+## Where to look
 
 | API                                                        | Where                              |
 | ---------------------------------------------------------- | ---------------------------------- |
 | `createCatalogue({ ...thunks })`, no eager catalogues      | `src/i18n.ts`                      |
-| `catalogue.load(locale)`, async, cached per locale         | `src/main.tsx`                     |
+| `catalogue.load(locale)`, async, cached per locale         | `src/i18n.ts`                      |
 | `createStore(catalogue)`, handed straight to `SayProvider` | `src/i18n.ts`, `src/main.tsx`      |
 | `useSay()` to read, `store.set()` to switch                | `src/components/locale-picker.tsx` |
 | `<Say>` with interpolation                                 | throughout                         |
@@ -19,7 +27,7 @@ routing, so the React integration itself stays in focus.
 | `<Say.Select>` over a union type                           | `task-card.tsx`                    |
 | Two transformers in one bucket (`.ts` + `.tsx`)            | `saykit.config.ts`                 |
 
-## Rich text without markup in the catalogue
+## How a translated link keeps its destination
 
 ```tsx
 <Say>
@@ -56,17 +64,6 @@ category. The `_`-prefix is stripped during extraction, so the catalogue holds s
 
 ## Code-split catalogues
 
-`src/i18n.ts` writes one `import()` thunk per locale straight into the catalogue. Vite emits a
-chunk per catalogue, so a French visitor never downloads the Polish or Japanese strings. The
-trade-off is that `catalogue.load(locale)` must be awaited before the view exists. `src/main.tsx` does it
-once at module scope for the detected locale, and again on each switch.
-
-## Running it
-
-```sh
-pnpm install
-pnpm --filter react-example dev
-pnpm --filter react-example extract   # after editing any message
-```
+[i18n.ts](./src/i18n.ts) calls `await catalogue.load(initial)` before creating the store. That gives React a translated first render. The [picker](./src/components/locale-picker.tsx) calls `store.set()` on later switches. The store waits for the new messages before it tells React to render again.
 
 Further reading: the [React integration docs](../../website/content/integrations/react.mdx).

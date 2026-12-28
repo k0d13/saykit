@@ -4,12 +4,12 @@
 
 [![Coverage](https://codecov.io/gh/k0d13/saykit/graph/badge.svg?flag=format-po)](https://codecov.io/gh/k0d13/saykit?flags%5B0%5D=format-po)
 
-The default formatter used in every SayKit example.
+Reads and writes Gettext PO catalogues. Each entry keeps the original message, its translation, translator comments and source references together. Plurals and selections use ICU MessageFormat inside `msgid` and `msgstr`.
 
 ## Install
 
 ```sh
-pnpm add -D @saykit/format-po
+pnpm add -D @saykit/config @saykit/format-po
 ```
 
 ## Usage
@@ -20,6 +20,15 @@ import po from '@saykit/format-po';
 // inside a bucket:
 formatter: po(),
 ```
+
+Copy an entry from the source catalogue into `fr.po`. Keep `msgid`, context and any `#. id:` comment intact. Translate `msgstr` and keep the placeholder name.
+
+```po
+msgid "Hello, {name}!"
+msgstr "Bonjour, {name} !"
+```
+
+A `fuzzy` flag tells the compiler to use the fallback until someone reviews the translation and removes the flag.
 
 ### Options
 
