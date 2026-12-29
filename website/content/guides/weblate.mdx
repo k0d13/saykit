@@ -1,0 +1,65 @@
+---
+title: Translate with Weblate
+description: Set up Weblate for SayKit catalogues and discover new buckets automatically
+---
+
+Run `saykit extract` and commit the catalogues before connecting Weblate. SayKit regenerates the source catalogue from code and creates empty files for missing locales. It leaves existing target catalogues for Weblate to edit.
+
+## Set up a Gettext PO component
+
+This example puts each locale in its own directory, with one file per SayKit bucket. The first entry in `locales` is the source language.
+
+```ts title="saykit.config.ts"
+import { defineConfig } from '@saykit/config';
+import po from '@saykit/format-po';
+import js from '@saykit/transform-js';
+
+export default defineConfig({
+  locales: ['en-US', 'fr'],
+  buckets: [
+    {
+      include: ['src/**/*.ts'],
+      output: 'dictionaries/{locale}/shared.{extension}',
+      formatter: po({ flags: ['icu-message-format'] }),
+      transformer: js(),
+    },
+  ],
+});
+```
+
+Run `pnpm saykit extract`. Commit `dictionaries/en-US/shared.po` and `dictionaries/fr/shared.po`, then create a component from that repository and branch in Weblate:
+
+| Setting                        | Value                                            |
+| ------------------------------ | ------------------------------------------------ |
+| File format                    | Gettext PO file (monolingual) (`po-mono`)        |
+| File mask                      | `dictionaries/*/shared.po`                       |
+| Source language                | English (United States)                          |
+| Monolingual base language file | `dictionaries/en-US/shared.po`                   |
+| Edit base file                 | Off                                              |
+| Template for new translations  | Leave empty when SayKit creates the locale files |
+
+Use the monolingual format so Weblate reads the source catalogue for the list of strings, even when `fr/shared.po` is empty. The `icu-message-format` flag lets Weblate check placeholders and plurals. For example, it can flag a translation that drops `{name}` from `Hello, {name}!`.
+
+If you use the plain [JSON formatter](/core-concepts/formats#json), use Weblate's **JSON file** format and the corresponding `.json` paths. The PO formatter's `flags` option doesn't apply; you can set `icu-message-format` under the component's **Translation flags** instead.
+
+## Discover new components
+
+If you have several buckets in one repository, install [Component discovery](https://docs.weblate.org/en/latest/admin/addons.html#component-discovery) on the component that owns the repository. For this PO layout, use regular expression matching with these settings:
+
+| Setting                   | Value                                                        |
+| ------------------------- | ------------------------------------------------------------ |
+| File format               | Gettext PO file (monolingual)                                |
+| Match                     | `dictionaries/(?P<language>[^/.]*)/(?P<component>[^/]*)\.po` |
+| Component name            | `{{ component }}`                                            |
+| Monolingual base filename | `dictionaries/en-US/{{ component }}.po`                      |
+| File mask override        | Leave empty so Weblate derives it from the matched files     |
+
+Add a bucket with `output: 'dictionaries/{locale}/web.{extension}'`, then extract and push. When Weblate sees `en-US/web.po` and `fr/web.po`, it can create a `web` component linked to the same repository. Check the discovery preview and leave automatic removal off unless you want Weblate to delete components when their files disappear.
+
+## Keep locales in sync
+
+To add an app language, add its code to `locales` in `saykit.config.ts`, run `pnpm saykit extract`, and commit the new files. Weblate picks them up on the next repository update.
+
+[Add missing languages](https://docs.weblate.org/en/latest/admin/addons.html#add-missing-languages) is optional. It fills gaps across a Weblate project: if French exists in `shared` but is missing from `web`, the add-on can create the missing translation where Weblate can create new files. It doesn't translate messages or update SayKit's `locales` list. If Weblate creates locale files, match its **Language code style** to your config. For example, choose the hyphenated BCP style for `pt-BR` rather than generating `pt_BR`.
+
+Translate one message in Weblate and bring the resulting commit into your app's branch. Rebuild with your SayKit plugin or run `pnpm saykit compile`, then switch to the target locale to check the result.

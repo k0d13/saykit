@@ -5,6 +5,7 @@
     "locale-detection",
     "dynamic-loading",
     "typed-messages",
+    "weblate",
     "custom-formatter",
     "custom-transformer"
   ],
